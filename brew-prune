@@ -1,0 +1,108 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Uninstall every Homebrew formula and cask that isn't declared in the Brewfile.
+#
+# Dependencies of declared formulae and casks are kept. Runs as a dry run by
+# default; pass --force to actually uninstall.
+#
+#   brew-prune                 # show what would be removed
+#   brew-prune --force         # remove it
+#   brew-prune --force --zap   # remove casks with `--zap` (also deletes app data)
+#   brew-prune --file PATH     # use a different Brewfile
+
+require "json"
+require "open3"
+require "optparse"
+require "set"
+
+options = {
+  file: File.join(__dir__, "Brewfile"),
+  force: false,
+  zap: false,
+}
+
+OptionParser.new do |opts|
+  opts.banner = "Usage: #{File.basename($PROGRAM_NAME)} [options]"
+  opts.on("-f", "--file PATH", "Brewfile to read (default: #{options[:file]})") { |v| options[:file] = File.expand_path(v) }
+  opts.on("--force", "Actually uninstall (default is a dry run)") { options[:force] = true }
+  opts.on("--zap", "Uninstall casks with --zap") { options[:zap] = true }
+end.parse!
+
+abort "Brewfile not found: #{options[:file]}" unless File.file?(options[:file])
+
+ENV["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+ENV["HOMEBREW_NO_ENV_HINTS"] = "1"
+
+def brew(*args)
+  out, err, status = Open3.capture3("brew", *args)
+  abort "brew #{args.join(' ')} failed:\n#{err}" unless status.success?
+  out
+end
+
+def lines(text)
+  text.split("\n").map(&:strip).reject(&:empty?)
+end
+
+# Every name a package can be referred to by, with and without its tap prefix.
+def names_for(*names)
+  names.flatten.compact.flat_map { |n| [n, n.split("/").last] }.to_set
+end
+
+# Let Homebrew parse the Brewfile so conditionals like `if OS.mac?` are honored.
+wanted_formulae = lines(brew("bundle", "list", "--formula", "--file", options[:file]))
+wanted_casks    = lines(brew("bundle", "list", "--cask", "--file", options[:file]))
+
+installed = JSON.parse(brew("info", "--json=v2", "--installed"))
+
+formulae = installed["formulae"].map do |f|
+  { name: f["full_name"], names: names_for(f["name"], f["full_name"], f["aliases"], f["oldnames"]) }
+end
+casks = installed["casks"].map do |c|
+  { name: c["full_token"], names: names_for(c["token"], c["full_token"], c["old_tokens"]) }
+end
+
+wanted_formula_names = names_for(wanted_formulae)
+wanted_cask_names    = names_for(wanted_casks)
+
+kept_formulae = formulae.select { |f| f[:names].intersect?(wanted_formula_names) }
+kept_casks    = casks.select { |c| c[:names].intersect?(wanted_cask_names) }
+
+# Keep the installed dependency closure of everything we're keeping.
+keep = kept_formulae.map { |f| f[:name] }.to_set
+unless kept_formulae.empty?
+  keep.merge(lines(brew("deps", "--installed", "--union", "--formula", *kept_formulae.map { |f| f[:name] })))
+end
+unless kept_casks.empty?
+  keep.merge(lines(brew("deps", "--installed", "--union", "--cask", *kept_casks.map { |c| c[:name] })))
+end
+keep_names = names_for(keep.to_a)
+
+remove_formulae = formulae.reject { |f| f[:names].intersect?(keep_names) }.map { |f| f[:name] }.sort
+remove_casks    = (casks - kept_casks).map { |c| c[:name] }.sort
+
+missing = wanted_formulae.reject { |n| formulae.any? { |f| f[:names].include?(n) } } +
+          wanted_casks.reject { |n| casks.any? { |c| c[:names].include?(n) } }
+
+if remove_formulae.empty? && remove_casks.empty?
+  puts "Nothing to remove; installed packages match #{options[:file]}."
+else
+  puts "Formulae to remove (#{remove_formulae.size}):", remove_formulae.map { |n| "  #{n}" } unless remove_formulae.empty?
+  puts "Casks to remove (#{remove_casks.size}):", remove_casks.map { |n| "  #{n}" } unless remove_casks.empty?
+end
+
+unless missing.empty?
+  puts "\nDeclared in the Brewfile but not installed (run `brew bundle`):", missing.map { |n| "  #{n}" }
+end
+
+exit if remove_formulae.empty? && remove_casks.empty?
+
+unless options[:force]
+  puts "\nDry run. Re-run with --force to uninstall."
+  exit
+end
+
+ok = true
+ok &= system("brew", "uninstall", "--cask", *(options[:zap] ? ["--zap"] : []), *remove_casks) unless remove_casks.empty?
+ok &= system("brew", "uninstall", "--formula", *remove_formulae) unless remove_formulae.empty?
+exit(ok ? 0 : 1)
