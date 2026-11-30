@@ -1,0 +1,81 @@
+#!/usr/bin/env ruby
+# Previews the starship prompt in every scenario under both Cyclotron themes,
+# whichever theme the terminal itself is using.
+#
+#   ~/.config/starship/preview                    # every scenario, both themes
+#   ~/.config/starship/preview -s dirty -t light  # just one
+#   ~/.config/starship/preview -c                 # with a contrast table
+#   ~/.config/starship/preview -n                 # the terminal's own colors
+#   ~/.config/starship/preview --config other.toml
+#
+# Each line is painted in 24-bit color from the Ghostty theme file, so a
+# light preview shows true even in a dark window. Edit starship.toml and run
+# it again; nothing is cached.
+
+require 'optparse'
+require 'io/console'
+require_relative 'prompt'
+
+options = { config: Prompt::CONFIG, width: nil, checks: false, native: false }
+OptionParser.new do |o|
+  o.banner = 'Usage: preview [options]'
+  o.on('-s', '--scenario NAME', "#{Prompt::SCENARIOS.map(&:name).join(', ')}") { |v| options[:scenario] = v }
+  o.on('-t', '--theme NAME', 'dark, light, or a theme file name') { |v| options[:theme] = v }
+  o.on('-c', '--checks', 'print the contrast of every segment') { options[:checks] = true }
+  o.on('-n', '--native', "starship's own output, in the terminal's palette") { options[:native] = true }
+  o.on('-w', '--width N', Integer, 'line width (default: terminal width)') { |v| options[:width] = v }
+  o.on('--config PATH', 'starship config to render') { |v| options[:config] = File.expand_path(v) }
+end.parse!
+
+width = options[:width] || (IO.console&.winsize&.last || 100)
+width = [width, 40].max
+
+scenarios = Prompt::SCENARIOS.select { |s| options[:scenario].nil? || s.name == options[:scenario] }
+abort "no scenario named #{options[:scenario]}" if scenarios.empty?
+themes = Prompt::Theme.all.select { |t| options[:theme].nil? || t.name.include?(options[:theme]) }
+abort "no theme matching #{options[:theme]}" if themes.empty?
+
+def dim(text)
+  "\e[2m#{text}\e[0m"
+end
+
+def status(check)
+  check.pass? ? "\e[32mpass\e[0m" : "\e[1;31mFAIL\e[0m"
+end
+
+failed = 0
+scenarios.each do |scenario|
+  rendering = Prompt.render(scenario, config: options[:config], width: width)
+  puts "\e[1m#{scenario.name}\e[0m #{dim(scenario.description)}"
+
+  if options[:native]
+    gap = [width - rendering.left.size - rendering.right.size, 1].max
+    puts rendering.left_raw.sub(/\A\e\[J/, '').delete("\n") + ' ' * gap + rendering.right_raw
+  end
+
+  themes.each do |theme|
+    unless options[:native]
+      gap = [width - rendering.left.size - rendering.right.size, 1].max
+      pad = "\e[48;2;#{Prompt::Color.rgb(theme.bg).join(';')}m"
+      puts pad + ' ' * width + "\e[0m" # starship's blank line, so the theme's ground shows
+      puts pad + Prompt.truecolor(rendering.left, theme) + pad + ' ' * gap +
+           Prompt.truecolor(rendering.right, theme) + "\e[0m  #{dim(theme.name)}"
+    end
+
+    next unless options[:checks]
+    { 'left' => rendering.left, 'right' => rendering.right }.each do |side, cells|
+      Prompt.checks(cells, theme).each do |c|
+        failed += 1 unless c.pass?
+        swatch = "\e[38;2;#{Prompt::Color.rgb(c.fg).join(';')};48;2;#{Prompt::Color.rgb(c.bg).join(';')}m Aa \e[0m"
+        printf "    %s %s %-5s %-4s %-44s %6.2f:1 %s\n", status(c), swatch, side, c.kind,
+               c.where[0, 44], c.ratio, dim("#{c.fg} on #{c.bg}, needs #{c.min}")
+      end
+    end
+  end
+  puts
+end
+
+if options[:checks]
+  puts failed.zero? ? "\e[32mevery segment passes\e[0m" : "\e[1;31m#{failed} below threshold\e[0m"
+  exit(failed.zero? ? 0 : 1)
+end

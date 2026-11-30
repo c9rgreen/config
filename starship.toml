@@ -2,11 +2,12 @@
 #
 # A single-line powerline bar on the left, git status on the right:
 #
-#   left     cgreen  Mac  ~/.config 
+#   left     cgreen  Mac  ~/.config 
 #   right      main !1
 #
-# where user@host sits on a green fill, git on a magenta one, and the path
-# on a full inverted fill, so the path is the segment that stands out.
+# where the user sits on an orange fill, the host on a grey one, git on a
+# magenta one, and the path on a full inverted fill, so the path is the
+# segment that stands out. Segments meet wedge to wedge, with no gaps.
 #
 #
 # MECHANICS
@@ -35,34 +36,48 @@
 #
 # COLORS
 #
-# The bar names two palette hues — green on the left, magenta on the
-# right — and otherwise leans on what ANSI itself promises. It uses
-# three fills:
+# The bar names two palette hues — orange on the left, magenta on the
+# right — plus Cyclotron's grey border tone, and otherwise leans on what
+# ANSI itself promises. It uses four fills:
+#
+#   the orange fill  `fg:bright-red inverted` — an orange fill (Cyclotron
+#                    puts orange in the bright-red slot) with the text
+#                    knocked out in the default background color. The user
+#                    rides it.
+#
+#   the grey fill   `bg:black` — ANSI black, which Cyclotron makes a border
+#                   tone a step off the background (#323028 dark, #d4d1c7
+#                   light), under ordinary foreground text. The host rides
+#                   it.
 #
 #   the full fill   `inverted` alone — reverse video — swaps the terminal's
 #                   default foreground and background. That pair is, by
 #                   definition, the theme's own text-on-background contrast.
 #                   The path rides it.
 #
-#   the green fill  `fg:green inverted` — a green fill with the text
-#                   knocked out in the default background color. user@host
-#                   rides it.
-#
 #   the magenta fill  `fg:purple inverted` (starship names ANSI magenta
-#                     `purple`) — the same knockout, background-colored
-#                     text on magenta. The git segments ride it.
+#                     `purple`) — the same knockout as orange. The git
+#                     segments ride it.
 #
-# Neither end of the reverse-video trick is reachable directly: no `bg:`
-# value names the default foreground, and no `fg:` names the default
-# background. Both separators inside the bar therefore state themselves
-# backwards and let the terminal swap them: the thin divider is
-# `fg:green inverted` — a background-colored line on the green fill — and
-# the transition from the green fill into the full one is
-# `bg:green inverted`, a green arrow on a foreground-colored ground. The
-# separators at the bar's outer edges are simply *unstyled*: default
-# foreground on default background is already the closing shape.
+# The fills alternate in lightness, which is what lets them meet head-on.
+# Orange and the default foreground sit at nearly one lightness (as does
+# green, so it's out of the bar), and a wedge between two such fills shows
+# no edge. The grey sits between them at the other end of the scale: edges
+# of at least 3.4:1 in both themes, where WCAG asks 3:1 of a shape.
 #
-# Bright-red is reserved for root — an alert distinct from both fills.
+# Each wedge is the outgoing fill drawn on the incoming one. Orange into
+# grey states it directly: `fg:bright-red bg:black`. Grey into the full fill
+# can't, since no `bg:` value names the default foreground, so it states
+# itself backwards and lets the terminal swap: `bg:black inverted`. The
+# closing wedge is simply *unstyled*: default foreground on default
+# background is already the shape.
+#
+# Root drops the orange fill for bold orange text on the terminal
+# background, so the orange wedge after it becomes an arrowhead pointing at
+# the bar — the change of shape is the alert.
+#
+# `starship/contrast_test.rb` checks all of this against both Cyclotron
+# themes; `starship/preview` shows the prompt in each.
 #
 # There is no [character] module: the bar ends at its closing separator and
 # the cursor sits in the space after it. Nothing in the prompt reflects the
@@ -73,7 +88,7 @@
 # The default, stated for the record: a blank line before each prompt.
 add_newline = true
 
-format = '$username[](fg:green inverted)$hostname[](bg:green inverted)$directory '
+format = '$username[](fg:bright-red bg:black)$hostname[](bg:black inverted)$directory '
 
 right_format = '$git_branch$git_commit$git_status'
 
@@ -86,20 +101,23 @@ right_format = '$git_branch$git_commit$git_status'
 # starship hides username and hostname unless you are root or over SSH; these
 # two keys are what keep both on screen locally.
 show_always = true
-style_user = 'fg:green inverted'
-# fg:bright-red inverted = a bright-red fill with background-colored text: a
-# red block in the bar. The thin divider after it stays on the green fill, so
-# the block simply abuts it — acceptable for a root-only edge case.
-style_root = 'fg:bright-red bold inverted'
+style_user = 'fg:bright-red inverted'
+# Root is bold orange text on the terminal background rather than a fill.
+style_root = 'fg:bright-red bold'
 format = '[ $user ]($style)'
 
 [hostname]
 ssh_only = false
-style = 'fg:green inverted'
+# Bold for the same reason as the path below: light text on a dark fill
+# (here, in Cyclotron Dark) otherwise draws thin.
+style = 'bg:black bold'
 format = '[ $hostname ]($style)'
 
 [directory]
-style = 'inverted'
+# Bold: light text on the darkest fills (this one in Cyclotron Light, and
+# magenta) renders with visibly thinner strokes than on orange,
+# reading as faint even though the color and contrast are right.
+style = 'inverted bold'
 format = '[ $path ]($style)'
 truncation_symbol = '…/'
 truncate_to_repo = false
@@ -120,13 +138,13 @@ truncate_to_repo = false
 
 [git_branch]
 only_attached = true
-style = 'fg:purple inverted'
+style = 'fg:purple inverted bold'
 format = '[](fg:purple)[ $symbol$branch ]($style)'
 
 [git_commit]
-style = 'fg:purple inverted'
-format = '[](fg:purple)[$hash ]($style)'
+style = 'fg:purple inverted bold'
+format = '[](fg:purple)[ $hash ]($style)'
 
 [git_status]
-style = 'fg:purple inverted'
+style = 'fg:purple inverted bold'
 format = '([$all_status$ahead_behind ]($style))'
