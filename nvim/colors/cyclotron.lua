@@ -113,6 +113,12 @@ hi('StatusLine',   { fg = p.base04, bg = p.base01 })
 hi('FloatBorder',  { fg = p.base03, bg = p.base01 })
 hi('Folded',       { fg = p.base04, bg = p.base01 })
 hi('PmenuSel',     { fg = p.base05, bg = p.base02 })
+
+-- Insert mode wears the orange accent in the status line, not mini's teal.
+-- Replace moves off that orange to purple, the one hue no other mode uses
+-- (normal is fg, visual green, command red, other muted).
+hi('MiniStatuslineModeInsert',  { fg = p.base00, bg = p.base0E, bold = true })
+hi('MiniStatuslineModeReplace', { fg = p.base00, bg = c.purple, bold = true })
 hi('TabLineSel',   { fg = p.base05, bg = p.base00, bold = true })
 
 -- Accent moments: Cyclotron marks matches and titles with orange, and paints
