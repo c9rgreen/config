@@ -374,6 +374,7 @@ local KEYS = {
    { 'n', 'gx', 'Open the first link in its annotations' },
    { 'n', '/', 'Change the filter' },
    { 'n', 'r', 'Refresh' },
+   { 'n', 'S', 'Sync with the server' },
    { 'n', 'q', 'Close' },
    { 'n', '?', 'Show these keys' },
 }
@@ -466,6 +467,7 @@ local function keymaps(buf)
       cli.invalidate()
       M.refresh(buf)
    end, 'Refresh')
+   map('n', 'S', actions.sync, 'Sync')
    map('n', 'q', function() close(buf) end, 'Close')
    map('n', '?', help, 'Show keys')
 end

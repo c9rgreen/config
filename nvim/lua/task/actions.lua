@@ -304,6 +304,18 @@ function M.undo()
    sequence({ { 'undo' } })
 end
 
+-- Sync with the server set in sync.rc. It goes over the network, so say
+-- when it starts and when it is done.
+function M.sync()
+   notify('Syncing…')
+   cli.run({ 'sync' }, function(res)
+      if res.code == 0 then
+         notify('Synced')
+      end
+      finish(res)
+   end)
+end
+
 -- The attributes the modify prompt shows, in the order it shows them.
 local EDITABLE = { 'project', 'priority', 'due', 'scheduled', 'wait', 'until', 'recur' }
 local DATES = { due = true, scheduled = true, wait = true, ['until'] = true }
