@@ -347,8 +347,20 @@ local function set_filter(buf)
    end)
 end
 
+-- Leave a report: back to the buffer it replaced in this window, or close
+-- the window when the report opened in a split of its own.
 local function close(buf)
-   if #vim.api.nvim_tabpage_list_wins(0) > 1 then
+   local win = vim.api.nvim_get_current_win()
+   local s = M.state[buf]
+   local prev = s and s.prev[win]
+   if prev then
+      s.prev[win] = nil
+      if vim.api.nvim_buf_is_valid(prev) then
+         vim.cmd('keepalt buffer ' .. prev)
+      else
+         vim.cmd('keepalt enew')
+      end
+   elseif #vim.api.nvim_tabpage_list_wins(0) > 1 then
       vim.cmd.close()
    else
       vim.api.nvim_buf_delete(buf, { force = true })
@@ -485,8 +497,24 @@ local function window_options(win)
    wo.signcolumn = 'no'
 end
 
--- Open a report in a split (or `mods`, such as `vertical`), or go to the
--- window already showing it.
+-- Show `buf` in the current window, so the report gets its full height, or
+-- in a split when `mods` asks for one (`:vertical`, `:tab`, `:botright`).
+local function show(buf, mods)
+   mods = mods or {}
+   local split = mods.vertical or mods.horizontal or (mods.split or '') ~= '' or (mods.tab or -1) >= 0
+   if split then
+      return vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = mods })
+   end
+   local win, prev = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+   -- keepalt: the window's buffer stays the alternate file, not the report.
+   vim.cmd('keepalt buffer ' .. buf)
+   if prev ~= buf then
+      M.state[buf].prev[win] = prev
+   end
+end
+
+-- Open a report in the current window (or a split, given `mods`), or go to
+-- the window already showing it.
 function M.open(report, filter, mods)
    for buf, s in pairs(M.state) do
       if s.report == report and s.filter == filter then
@@ -494,7 +522,7 @@ function M.open(report, filter, mods)
          if win ~= -1 then
             vim.api.nvim_set_current_win(win)
          else
-            vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = mods or {} })
+            show(buf, mods)
          end
          return M.refresh(buf)
       end
@@ -507,6 +535,8 @@ function M.open(report, filter, mods)
    M.state[buf] = {
       report = report, filter = filter, gen = 0,
       marks = {}, tasks = {}, headers = {}, levels = {},
+      -- The buffer the report replaced, by window, for q to go back to.
+      prev = {},
    }
    keymaps(buf)
 
@@ -526,7 +556,7 @@ function M.open(report, filter, mods)
       end,
    })
 
-   vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = mods or {} })
+   show(buf, mods)
    vim.bo[buf].filetype = 'taskreport'
    M.refresh(buf)
    M.watch()
