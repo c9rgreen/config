@@ -513,21 +513,17 @@ local function show(buf, mods)
    end
 end
 
--- Open a report in the current window (or a split, given `mods`), or go to
--- the window already showing it.
-function M.open(report, filter, mods)
+-- The buffer showing a report, if there is one.
+local function find(report, filter)
    for buf, s in pairs(M.state) do
       if s.report == report and s.filter == filter then
-         local win = vim.fn.bufwinid(buf)
-         if win ~= -1 then
-            vim.api.nvim_set_current_win(win)
-         else
-            show(buf, mods)
-         end
-         return M.refresh(buf)
+         return buf
       end
    end
+end
 
+-- A new buffer for a report, not yet in a window.
+local function create(report, filter)
    local buf = vim.api.nvim_create_buf(false, true)
    vim.bo[buf].bufhidden = 'wipe'
    vim.bo[buf].modifiable = false
@@ -556,10 +552,60 @@ function M.open(report, filter, mods)
       end,
    })
 
-   show(buf, mods)
+   return buf
+end
+
+-- Render a new buffer once it is in a window: the filetype and first render
+-- need the window options BufWinEnter sets.
+local function start(buf)
    vim.bo[buf].filetype = 'taskreport'
    M.refresh(buf)
    M.watch()
+end
+
+-- Open a report in the current window (or a split, given `mods`), or go to
+-- the window already showing it.
+function M.open(report, filter, mods)
+   local buf = find(report, filter)
+   if buf then
+      local win = vim.fn.bufwinid(buf)
+      if win ~= -1 then
+         vim.api.nvim_set_current_win(win)
+      else
+         show(buf, mods)
+      end
+      return M.refresh(buf)
+   end
+   buf = create(report, filter)
+   show(buf, mods)
+   start(buf)
+end
+
+-- Toggle a report panel across the bottom of the tab page, as :copen and
+-- :cclose do the quickfix list. It keeps its height when other windows
+-- open, close or are equalized.
+function M.panel(report, filter, height)
+   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.w[win].task_panel then
+         if #vim.api.nvim_tabpage_list_wins(0) == 1 then
+            return vim.notify('Cannot close the last window', vim.log.levels.WARN, { title = 'task' })
+         end
+         return vim.api.nvim_win_close(win, false)
+      end
+   end
+   local buf = find(report, filter)
+   local new = not buf
+   buf = buf or create(report, filter)
+   vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = { split = 'botright' } })
+   local win = vim.api.nvim_get_current_win()
+   vim.w[win].task_panel = true
+   vim.wo[win].winfixheight = true
+   vim.api.nvim_win_set_height(win, height)
+   if new then
+      start(buf)
+   else
+      M.refresh(buf)
+   end
 end
 
 return M

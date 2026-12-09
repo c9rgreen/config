@@ -20,4 +20,8 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 })
 
 vim.keymap.set('n', '<leader>t', function() require('task').command('', {}) end, { desc = 'Task report' })
+vim.keymap.set('n', '<leader>j', function()
+   local task = require('task')
+   require('task.view').panel(task.config.report, '', task.config.panel_height)
+end, { desc = 'Toggle the task panel' })
 vim.keymap.set('n', '<leader>T', function() require('task.pick').open() end, { desc = 'Task picker' })

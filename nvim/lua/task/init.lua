@@ -18,6 +18,8 @@ M.config = {
    -- Report for a bare :Task, and for the picker.
    report = 'next',
    picker_report = 'next',
+   -- Rows in the bottom panel, the quickfix list's default.
+   panel_height = 10,
    -- Refresh open reports when something else writes the task database.
    watch = true,
    -- A path, or a function returning one (nil leaves TASKRC alone).
