@@ -22,6 +22,10 @@ M.config = {
    panel_height = 10,
    -- Refresh open reports when something else writes the task database.
    watch = true,
+   -- Sync with the server every `sync_interval` seconds, quietly unless it
+   -- starts failing.
+   auto_sync = true,
+   sync_interval = 5 * 60,
    -- A path, or a function returning one (nil leaves TASKRC alone).
    taskrc = function()
       if vim.env.TASKRC then
@@ -36,6 +40,25 @@ M.config = {
 
 function M.setup(opts)
    M.config = vim.tbl_deep_extend('force', M.config, opts or {})
+   M.auto_sync()
+end
+
+-- Start or stop the periodic sync to match the config. Safe to call again.
+local sync_timer
+function M.auto_sync()
+   if sync_timer then
+      sync_timer:stop()
+      sync_timer:close()
+      sync_timer = nil
+   end
+   if not M.config.auto_sync then
+      return
+   end
+   local ms = M.config.sync_interval * 1000
+   sync_timer = vim.uv.new_timer()
+   sync_timer:start(ms, ms, vim.schedule_wrap(function()
+      require('task.actions').sync({ quiet = true })
+   end))
 end
 
 -- Highlight groups, linked so they follow the colorscheme. They are set

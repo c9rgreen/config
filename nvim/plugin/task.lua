@@ -19,6 +19,8 @@ vim.api.nvim_create_autocmd('ColorScheme', {
    callback = function() require('task').highlights() end,
 })
 
+require('task').auto_sync()
+
 vim.keymap.set('n', '<leader>t', function() require('task').command('', {}) end, { desc = 'Task report' })
 vim.keymap.set('n', '<leader>j', function()
    local task = require('task')

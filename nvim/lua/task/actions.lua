@@ -305,14 +305,31 @@ function M.undo()
 end
 
 -- Sync with the server set in sync.rc. It goes over the network, so say
--- when it starts and when it is done.
-function M.sync()
-   notify('Syncing…')
+-- when it starts and when it is done. A `quiet` sync (the periodic one)
+-- says nothing, and reports a failure only when the last sync succeeded, so
+-- being offline does not raise an error every few minutes.
+local syncing, sync_failed = false, false
+function M.sync(opts)
+   local quiet = opts and opts.quiet
+   if syncing then
+      if not quiet then
+         notify('Already syncing')
+      end
+      return
+   end
+   syncing = true
+   if not quiet then
+      notify('Syncing…')
+   end
    cli.run({ 'sync' }, function(res)
-      if res.code == 0 then
+      syncing = false
+      local ok = res.code == 0
+      if ok and not quiet then
          notify('Synced')
       end
-      finish(res)
+      local report = not (quiet and sync_failed)
+      sync_failed = not ok
+      finish(report and res or nil)
    end)
 end
 
