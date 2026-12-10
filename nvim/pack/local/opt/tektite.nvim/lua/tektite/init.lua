@@ -16,6 +16,7 @@ local function init()
    initialized = true
    require('tektite.hl').setup()
    require('tektite.workspace').setup_autocmds()
+   require('tektite.excalidraw').setup()
    vim.api.nvim_create_autocmd('ColorScheme', {
       group = vim.api.nvim_create_augroup('tektite.hl', { clear = true }),
       callback = function() require('tektite.hl').setup() end,

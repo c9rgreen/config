@@ -8,6 +8,8 @@
 --   * ==highlights==, footnotes ([^1] as ¹ in reading mode), and a label
 --     and colour for ```mermaid blocks
 --   * %%comments%%: dimmed while editing, hidden in reading mode
+--   * Excalidraw drawing files in reading mode: only a label, with the
+--     drawn preview (from glimpse) below it
 --   * in reading mode: $math$ as Unicode and --- as a full-width rule
 -- Concealed syntax comes back on the cursor line while editing
 -- (concealcursor is empty in editing mode).
@@ -236,6 +238,28 @@ local function render_comment_line(buf, row, line, reading)
    end
 end
 
+-- A drawing file in reading mode: hide every line but the anchor, which
+-- keeps a label and has glimpse's preview hung below it. The anchor is
+-- blanked with conceal, not conceal_lines, which would hide the image too.
+local function render_drawing(buf, lines)
+   local anchor = require('tektite.excalidraw').anchor(lines)
+   for i, line in ipairs(lines) do
+      local row = i - 1
+      if row == anchor then
+         mark(buf, row, 0, { end_col = #line, conceal = '' })
+         mark(buf, row, 0, { virt_text = { { '◇ Excalidraw drawing', 'TektiteExcalidraw' } }, virt_text_pos = 'inline' })
+      else
+         mark(buf, row, 0, { conceal_lines = '' })
+      end
+   end
+   -- Keep the cursor on the one line left to see.
+   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+      if vim.api.nvim_win_get_cursor(win)[1] ~= anchor + 1 then
+         pcall(vim.api.nvim_win_set_cursor, win, { anchor + 1, 0 })
+      end
+   end
+end
+
 -- Returns the callout highlight when this line opens a callout.
 local function render_line(buf, row, line, reading, width, callout)
    -- Headings: colour by level; the # marker is drawn with render.heading
@@ -343,6 +367,11 @@ function M.refresh(buf)
    local width = win ~= -1 and vim.api.nvim_win_get_width(win) or 80
    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
    local opts = config.options.render
+   if reading and config.options.excalidraw.enabled
+      and require('tektite.excalidraw').is_drawing(lines, vim.api.nvim_buf_get_name(buf))
+   then
+      return render_drawing(buf, lines)
+   end
    local mathblock = nil
    local callout = nil
    local comment = false -- inside a %% block

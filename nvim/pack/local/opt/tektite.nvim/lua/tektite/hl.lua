@@ -29,6 +29,7 @@ local groups = {
    TektiteFootnote = 'Special',
    TektiteMermaid = 'Special',
    TektiteMermaidCode = 'String',
+   TektiteExcalidraw = 'Special',
    TektiteCalloutNote = 'DiagnosticInfo',
    TektiteCalloutTip = 'DiagnosticHint',
    TektiteCalloutOk = 'DiagnosticOk',

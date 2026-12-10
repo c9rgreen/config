@@ -36,6 +36,11 @@ function M.set_mode(buf, mode)
       M.apply_window(win, buf)
    end
    require('tektite.render').refresh(buf)
+   -- A drawing file shows its preview in reading mode only.
+   local ex = require('tektite.excalidraw')
+   if ex.is_drawing(vim.api.nvim_buf_get_lines(buf, 0, 50, false), vim.api.nvim_buf_get_name(buf)) then
+      ex.redraw(buf)
+   end
    vim.cmd('redrawstatus')
 end
 
@@ -562,6 +567,9 @@ function M.attach(buf, vault)
 
    M.set_mode(buf, opts.default_mode == 'reading' and 'reading' or 'editing')
    require('tektite.render').attach(buf, vault)
+   -- Image plugins may have scanned the buffer before it was a note; now
+   -- drawing embeds resolve.
+   require('tektite.excalidraw').redraw(buf)
 end
 
 return M

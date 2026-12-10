@@ -25,14 +25,15 @@ copy Emeraldian's own editor; Neovim does the editing:
 | Graph and local graph | `<leader>g` / `<leader>G`. Force-directed layout drawn in braille, with mouse support |
 | Focus mode | `<F8>` hides the sidebars, tabs and statusline |
 | Comments, highlights, footnotes, Mermaid | `%%comments%%` hidden in reading mode and dimmed while editing; `==highlights==` coloured; footnotes as superscripts, `<CR>` jumps between a reference and its definition, `K` previews one; a label for ` ```mermaid ` blocks (the diagram is not drawn) |
+| Excalidraw drawings | `![[Drawing.excalidraw]]` embeds are drawn inline, and a drawing file shows its picture in reading mode, redrawn when the file changes. Needs the glimpse image module and `@excalidraw/cli` (see Requirements) |
 | Headings, callouts, tasks, math | `§` heading markers (`##` shows as `§§`), mini.icons glyphs before links, callout icons and colours, task checkboxes with an icon per state (`[ ]` `[x]` `[/]` `[-]` `[>]` `[<]` `[!]` `[?]` `[*]`; Nerd Font glyphs with mini.icons, done and cancelled struck through), `$…$` typeset as Unicode in reading mode |
 | Themes | Your colorschemes. `<leader>t` shows a live-preview picker. Every highlight group links to standard groups |
 | `obsidian://` URIs, open in Obsidian | `nvim 'obsidian://open?vault=Notes&file=Idea'`, `<leader>O` opens the note in Obsidian |
 | Vim mode, `:w`, `:q` … | Neovim |
 
-tektite does not include Emeraldian's LLM assistant, its inline image,
-Mermaid diagram and Excalidraw rendering, or its ex-command emulation, since Neovim
-has its own.
+tektite does not include Emeraldian's LLM assistant, its inline image and
+Mermaid diagram rendering, or its ex-command emulation, since Neovim has its
+own.
 
 ## Requirements
 
@@ -42,6 +43,11 @@ has its own.
 - Optional: [mini.icons](https://github.com/nvim-mini/mini.icons) for file and
   folder icons in the explorer, pickers, side panel and tabs. They appear on
   their own once `require('mini.icons').setup()` has run.
+- Optional, for Excalidraw previews: an image module offering
+  `require('glimpse').register_provider()` to draw them, and
+  [`@excalidraw/cli`](https://www.npmjs.com/package/@excalidraw/cli)
+  (`npm install -g @excalidraw/cli`, which needs Chrome, Chromium, Edge or
+  Firefox) to render them. `:checkhealth tektite` says what is missing.
 
 ## Install
 
@@ -110,6 +116,13 @@ require('tektite').setup({
     highlights = true,      -- ==highlights==
     footnotes = true,       -- [^1] as a superscript in reading mode
     mermaid = true,         -- label and colour ```mermaid blocks
+  },
+  excalidraw = {
+    enabled = true,
+    cli = 'excalidraw',     -- the @excalidraw/cli command
+    theme = 'auto',         -- 'auto' follows 'background'; or 'light' | 'dark'
+    max_width = nil,        -- size caps in cells; nil fits the window
+    max_height = nil,
   },
   graph = { labels = true, unresolved = true, tags = false, local_depth = 1, budget = 12 },
   keys = {

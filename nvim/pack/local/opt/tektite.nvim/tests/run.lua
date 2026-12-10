@@ -737,6 +737,175 @@ test('watcher: picks up external edits', function()
    truthy(ok, 'external file indexed')
 end)
 
+-- Excalidraw drawings, in the plugin's file layout.
+local SCENE_EMPTY = 'N4IgLgngDgpiBcIYA8DGBDANgSwCYCd0B3EAGhADcZ8BnbAewDsEAmcmTGAWxkbBoQBtUHgQh0ZcNDiJ8MVGHSMA5p0nYaAEQ4wwMXAjD4ArjAC+AXXLooUAMqK9CYGfIAzbJwHwXZoA'
+local SCENE_ONE = 'N4IgLgngDgpiBcIYA8DGBDANgSwCYCd0B3EAGhADcZ8BnbAewDsEAmcmTGAWxkbBoQBtUHgQh8ARjLhocRPhiow6RgHNO05AgAM5CDvJE8YABYIJ23SBMxsqk2AQA2KzTD56AaxgBhepnp8MQBiCRgwsOkAI3RUT1UPAFdGXD8AoMR3FRoodAU+aQAzbExMAGVIDUQaf1FyNw9vAHVjM3g2cXpE+0YYGgF4CXJ6XNRsSHNLchV1OVcYGFxzcipaBmZBleo6JgA5JlQ5IZBsGgARDhgwRYRCrBoYcgSuqABJXAHBAF1yKK6UgCinB4fAGjESpXISRSvX6CHBkJAhUIPHe8IhmHIOEYnnRiICcRu8DumAe9XcXhgFQgVRANRwS3IiSguHQ1yWgwAvj8QOgoFAKmy5KAKNgYEQAEKxeLQ1L+QIhQpK5UgTnkYqcAbATmcoA'
+local function drawing(compressed)
+   return table.concat({
+      '---',
+      '',
+      'excalidraw-plugin: parsed',
+      'tags: [excalidraw]',
+      '',
+      '---',
+      '==⚠  Switch to EXCALIDRAW VIEW in the MORE OPTIONS menu of this document. ⚠==',
+      '',
+      '',
+      '# Excalidraw Data',
+      '',
+      '## Text Elements',
+      'Box ^r1',
+      '',
+      '%%',
+      '## Drawing',
+      '```compressed-json',
+      compressed:sub(1, 256),
+      '',
+      compressed:sub(257),
+      '```',
+      '%%',
+   }, '\n')
+end
+write('Excalidraw/Sketch.excalidraw.md', drawing(SCENE_ONE))
+write('Excalidraw/Blank.excalidraw.md', drawing(SCENE_EMPTY))
+
+local ex = require('tektite.excalidraw')
+ex.cache_dir = vim.fn.tempname() .. '-excalidraw'
+
+test('excalidraw: decode, detect, anchor', function()
+   local lz = require('tektite.lzstring')
+   eq(lz.decompress_base64('Q==='), '')
+   eq(lz.decompress_base64('BYUwNmD2AEoTcpA='), 'hello hello hello')
+   eq(lz.decompress_base64('N4IgLgngDgpiBcIYA8DGBDANgSwCYCd0B3EAGiUxgFsYA7MAZwQG1QwUwEQAJAS80wB7AASBkcmGBeDcAAeyAC+AXVlA'),
+      '{"type":"excalidraw","elements":[{"text":"Héllo ✓ 😀"}]}')
+   eq(lz.decompress_base64('B418ZXTt/DFOS1b0c17Pd/wYUcSaWeRZVdTbXfQ408y62+x519z73/wMFDhI0WPETJU6TNlz5CxUuUrVa9Rs1btO3Xv0HDR4ydMsgA=='),
+      ('x'):rep(5000))
+
+   local lines = vim.split(drawing(SCENE_ONE), '\n')
+   truthy(ex.is_drawing(lines, nil), 'by frontmatter')
+   truthy(ex.is_drawing({}, '/v/a.excalidraw.md'), 'by name')
+   truthy(not ex.is_drawing({ '# Note' }, '/v/a.md'), 'plain note')
+   eq(ex.anchor(lines), 6) -- the banner
+   eq(ex.anchor({ '---', 'excalidraw-plugin: parsed', '---', 'x', '# Excalidraw Data' }), 4)
+   eq(ex.anchor({ '---', 'excalidraw-plugin: parsed', '---', 'x' }), 3)
+
+   local block, compressed = ex.block(table.concat(lines, '\n'))
+   eq(compressed, true)
+   local scene = vim.json.decode(ex.scene_json(block, compressed))
+   eq(scene.elements[1].id, 'r1')
+   local plain = '## Drawing\n```json\n{"elements":[]}\n```\n'
+   eq({ ex.block(plain) }, { '{"elements":[]}', false })
+end)
+
+test('excalidraw: embeds, drawing files, notices', function()
+   local function note_buf(rel, lines, mode)
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.api.nvim_buf_set_name(buf, v.root .. '/' .. rel)
+      vim.b[buf].tektite_root = v.root
+      vim.b[buf].tektite_mode = mode or 'reading'
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+      return buf
+   end
+   v:add_file('Excalidraw/Sketch.excalidraw.md')
+   v:add_file('Excalidraw/Blank.excalidraw.md')
+   local buf = note_buf('Embeds.md', {
+      '![[Sketch.excalidraw]]', -- 0: embed
+      'Just a link: [[Sketch.excalidraw]]', -- 1: plain link, no image
+      'Hidden %%![[Sketch.excalidraw]]%%', -- 2: in a comment
+      '```',
+      '![[Sketch.excalidraw]]', -- 4: in code
+      '```',
+      '![[Sketch.excalidraw|300]] and ![[Missing.excalidraw]]', -- 6: sized, unresolved
+      '![[image.png]]', -- 7: not a drawing
+   })
+   local items = ex.items(buf)
+   eq(#items, 2, vim.inspect(items))
+   eq(items[1].row, 0)
+   eq(items[2].row, 6)
+   eq(items[2].width_px, 300)
+   eq(items[1].key, items[2].key)
+
+   local sketch = v.root .. '/Excalidraw/Sketch.excalidraw.md'
+   local lines = vim.split(drawing(SCENE_ONE), '\n')
+   local dbuf = note_buf('Excalidraw/Sketch.excalidraw.md', lines, 'reading')
+   items = ex.items(dbuf)
+   eq(#items, 1)
+   eq(items[1].row, 6)
+   vim.b[dbuf].tektite_mode = 'editing'
+   eq(#ex.items(dbuf), 0)
+
+   -- Notices: an empty drawing, and a missing CLI.
+   local got
+   ex.render(v.root .. '/Excalidraw/Blank.excalidraw.md', 'light', function(png, err) got = { png, err } end)
+   eq(got[1], nil)
+   eq(got[2].text, '◇ empty drawing')
+   local cfg = require('tektite.config').options.excalidraw
+   local cli = cfg.cli
+   cfg.cli = 'tektite-no-such-cli'
+   got = nil
+   ex.render(sketch, 'light', function(png, err) got = { png, err } end)
+   cfg.cli = cli
+   truthy(got and got[2] and got[2].text:find('@excalidraw/cli'), vim.inspect(got))
+
+   -- A cached PNG is used as is.
+   local info = ex.info(sketch)
+   local png = ex.png_path(info.hash, 'light')
+   vim.fn.mkdir(ex.cache_dir, 'p')
+   vim.fn.writefile({ 'png' }, png)
+   got = nil
+   ex.render(sketch, 'light', function(p) got = p end)
+   eq(got, png)
+   vim.fn.delete(png)
+   vim.api.nvim_buf_delete(buf, { force = true })
+   vim.api.nvim_buf_delete(dbuf, { force = true })
+end)
+
+test('render: drawing file in reading mode', function()
+   local render = require('tektite.render')
+   local ns = vim.api.nvim_create_namespace('tektite.render')
+   local buf = vim.api.nvim_create_buf(false, true)
+   vim.api.nvim_buf_set_name(buf, v.root .. '/Excalidraw/View.excalidraw.md')
+   vim.b[buf].tektite_root = v.root
+   local lines = vim.split(drawing(SCENE_ONE), '\n')
+   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+   local function marks()
+      local hidden, anchor = 0, nil
+      for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })) do
+         local d = m[4]
+         if d.conceal_lines then
+            hidden = hidden + 1
+         elseif d.virt_text and d.virt_text[1][1] == '◇ Excalidraw drawing' then
+            anchor = m[2]
+         end
+      end
+      return hidden, anchor
+   end
+   vim.b[buf].tektite_mode = 'reading'
+   render.refresh(buf)
+   local hidden, anchor = marks()
+   eq(anchor, 6)
+   eq(hidden, #lines - 1)
+   vim.b[buf].tektite_mode = 'editing'
+   render.refresh(buf)
+   hidden, anchor = marks()
+   eq(anchor, nil)
+   eq(hidden, 0)
+   vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+if vim.fn.executable('excalidraw') == 1 then
+   test('excalidraw: renders with the CLI', function()
+      local sketch = v.root .. '/Excalidraw/Sketch.excalidraw.md'
+      local got
+      ex.render(sketch, 'dark', function(png, err) got = { png = png, err = err } end)
+      truthy(vim.wait(60000, function() return got ~= nil end, 50), 'render finished')
+      truthy(got.png, vim.inspect(got.err))
+      local f = assert(io.open(got.png, 'rb'))
+      eq(f:read(8):sub(2, 4), 'PNG')
+      f:close()
+   end)
+end
+
 io.write(string.format('\n%d passed, %d failed\n', passes, failures))
 vim.fn.delete(vault_dir, 'rf')
 os.exit(failures == 0 and 0 or 1)

@@ -105,6 +105,27 @@ line stays, so an image plugin can draw the diagram below it. Its source is
 coloured TektiteMermaidCode unless Treesitter has a mermaid parser.
 tektite does not draw the diagram. "render.mermaid".
 
+                                                        *tektite-excalidraw*
+Excalidraw: drawings made with Obsidian's Excalidraw plugin
+(*.excalidraw.md) are previewed when the glimpse image module is loaded and
+@excalidraw/cli is installed (`npm install -g @excalidraw/cli`).
+- An embed, ![[Drawing.excalidraw]], is drawn below its line, in both
+  modes. ![[Drawing.excalidraw|300]] caps its width at 300 pixels. A plain
+  [[link]] stays a link, as in Obsidian. Fragments such as #^group=… are
+  ignored: the whole drawing is shown.
+- A drawing file in reading mode shows only "◇ Excalidraw drawing" with the
+  picture below it; editing mode shows the file as it is.
+- When a drawing changes on disk, its previews are redrawn and an unmodified
+  buffer of the file is reloaded.
+Size: a drawing file's picture fills its window, and an embed may be as
+wide as the window and as tall as it less two rows. "excalidraw.max_width"
+and "excalidraw.max_height" (in cells) set fixed caps instead.
+Pictures follow 'background' ("excalidraw.theme") and are cached in
+stdpath('cache')/tektite/excalidraw by the drawing's content, so a render
+(about a second) happens only after a change. Entries unused for 30 days are
+deleted. An empty drawing shows "◇ empty drawing". `:checkhealth tektite`
+reports what is missing. "excalidraw.enabled" = false turns it all off.
+
 :bd (also :bw, :bun, with or without ! and a buffer) on a note in a
 tektite tab works like closing its tab: the window stays and shows the
 neighbouring tab, so the layout does not change. <leader>X reopens it.
@@ -167,9 +188,9 @@ Override any of them: TektiteLink, TektiteLinkUnresolved, TektiteTag,
 TektiteFolder, TektiteCurrent, TektiteCallout{Note,Tip,Ok,Warn,Error,Quote},
 TektiteTaskOpen, TektiteTaskDone, TektiteTaskDoneText, TektiteTaskProgress,
 TektiteTaskCancelled, TektiteTaskForward, TektiteTaskImportant,
-TektiteTaskQuestion, TektiteTaskStar, TektiteMath, TektiteH1-6, TektiteTab,
-TektiteTabActive, TektitePickerMatch, TektiteGraphNode,
-TektiteGraphUnresolved, TektiteGraphTag, TektiteGraphEdge,
+TektiteTaskQuestion, TektiteTaskStar, TektiteMath, TektiteExcalidraw,
+TektiteH1-6, TektiteTab, TektiteTabActive, TektitePickerMatch,
+TektiteGraphNode, TektiteGraphUnresolved, TektiteGraphTag, TektiteGraphEdge,
 TektiteGraphSelected, ...
 
  vim:tw=78:ts=8:ft=help:norl:

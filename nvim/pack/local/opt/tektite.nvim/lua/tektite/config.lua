@@ -14,6 +14,18 @@ M.defaults = {
    -- Save a modified note when you leave its buffer or Neovim loses focus.
    auto_save = true,
 
+   -- Excalidraw drawings (*.excalidraw.md). Previews need the glimpse image
+   -- plugin and @excalidraw/cli (npm install -g @excalidraw/cli).
+   excalidraw = {
+      enabled = true,
+      cli = 'excalidraw', -- the CLI's command
+      theme = 'auto', -- 'auto' follows 'background', or 'light' / 'dark'
+      -- Size caps in cells. nil fits the window: a drawing file fills it, an
+      -- embed leaves room for its link line.
+      max_width = nil,
+      max_height = nil,
+   },
+
    -- Soft-wrap notes at the window edge.
    wrap = true,
 
