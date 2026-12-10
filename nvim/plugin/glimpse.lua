@@ -1,4 +1,4 @@
--- glimpse: inline images and mermaid diagrams (implementation in lua/glimpse/)
+-- glimpse: inline images and diagrams (implementation in lua/glimpse/)
 if vim.g.loaded_glimpse then
    return
 end

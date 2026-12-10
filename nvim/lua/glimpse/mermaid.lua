@@ -14,15 +14,17 @@ function M.clear_failures()
    failures = {}
 end
 
-function M.theme(configured)
-   if configured ~= 'auto' then
-      return configured
+-- Render options for the current colors.
+function M.opts(config)
+   local theme = config.theme
+   if theme == 'auto' then
+      theme = vim.o.background == 'dark' and 'dark' or 'default'
    end
-   return vim.o.background == 'dark' and 'dark' or 'default'
+   return { cmd = config.cmd, theme = theme, scale = config.scale }
 end
 
-function M.key(src, theme)
-   return vim.fn.sha256(theme .. '\0' .. src)
+function M.key(src, opts)
+   return vim.fn.sha256(opts.theme .. '\0' .. src)
 end
 
 -- cb(png_path|nil, err|nil) — called from the mmdc exit callback (fast path

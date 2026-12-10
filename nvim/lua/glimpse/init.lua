@@ -1,7 +1,8 @@
--- glimpse — inline images and mermaid diagrams for the terminal.
+-- glimpse — inline images and diagrams for the terminal.
 --
 -- Markdown and quarto buffers are scanned for image links (![alt](path),
--- ![[path]]) and ```mermaid (or quarto's ```{mermaid}) fences; each is
+-- ![[path]]) and ```mermaid or ```d2 fences (or quarto's ```{mermaid} and
+-- ```{d2}); each is
 -- rendered as a block of virtual lines below its source: empty lines hold open
 -- the space and the image is drawn on top of them (see glimpse/kitty.lua).
 -- Opening an image file directly shows it in the buffer as well.
@@ -18,7 +19,12 @@
 -- links start from, for buffers that are not backed by a real file.
 
 local kitty = require('glimpse.kitty')
-local mermaid = require('glimpse.mermaid')
+
+-- Fence language -> renderer; each has its own table in M.config
+local diagrams = {
+   mermaid = require('glimpse.mermaid'),
+   d2 = require('glimpse.d2'),
+}
 
 local M = {}
 
@@ -32,6 +38,15 @@ M.config = {
       scale = 2,      -- render at 2x and display at half size for crisp text
       zoom = 3,     -- display size multiplier on top of the natural size
       max_width = 100, -- cells; wider than images so zoom isn't clamped away
+      max_height = 30,
+   },
+   d2 = {
+      cmd = 'd2',
+      theme = 'auto', -- 'auto' follows 'background'; or a d2 theme ID
+      scale = 2,      -- render at 2x and display at half size for crisp text
+      zoom = 1,       -- display size multiplier on top of the natural size
+      pad = 20,       -- pixels around the diagram
+      max_width = 100,
       max_height = 30,
    },
 }
@@ -114,10 +129,10 @@ end
 local function scan(buf)
    local items = {}
    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-   local theme = mermaid.theme(M.config.mermaid.theme)
    local i = 1
    while i <= #lines do
-      if lines[i]:match('^%s*```+%s*{?mermaid}?%s*$') then
+      local lang = lines[i]:match('^%s*```+%s*{?(%w+)}?%s*$')
+      if lang and diagrams[lang] then
          local src, close = {}, nil
          for j = i + 1, #lines do
             if lines[j]:match('^%s*```') then
@@ -128,11 +143,13 @@ local function scan(buf)
          end
          if close and #src > 0 then
             local source = table.concat(src, '\n')
+            local opts = diagrams[lang].opts(M.config[lang])
             items[#items + 1] = {
-               kind = 'mermaid',
+               kind = 'diagram',
+               lang = lang,
                src = source,
-               key = 'm:' .. mermaid.key(source, theme),
-               theme = theme,
+               key = lang .. ':' .. diagrams[lang].key(source, opts),
+               opts = opts,
                row = close - 1,
             }
             i = close
@@ -140,7 +157,7 @@ local function scan(buf)
       elseif lines[i]:match('^%s*```') then
          -- Skip other fenced code blocks so example image links inside them
          -- aren't rendered. An unclosed fence (mid-edit) is not treated as a
-         -- fence, matching the mermaid branch above.
+         -- fence, matching the diagram branch above.
          for j = i + 1, #lines do
             if lines[j]:match('^%s*```') then
                i = j
@@ -229,16 +246,16 @@ local function to_png(path, cb)
 end
 
 -- cb(png|nil, err|nil, density) — density divides pixel size when computing
--- the cell box, so 2x-rendered mermaid PNGs display at their intended size.
+-- the cell box, so 2x-rendered diagram PNGs display at their intended size.
 local function resolve_png(item, cb)
    if item.kind == 'provider' then
       item.render(function(png, err, density)
          cb(png, err, density or 1)
       end)
-   elseif item.kind == 'mermaid' then
-      local opts = { cmd = M.config.mermaid.cmd, theme = item.theme, scale = M.config.mermaid.scale }
-      mermaid.render(item.key:sub(3), item.src, opts, function(png, err)
-         cb(png, err, M.config.mermaid.scale / M.config.mermaid.zoom)
+   elseif item.kind == 'diagram' then
+      local config = M.config[item.lang]
+      diagrams[item.lang].render(item.key:sub(#item.lang + 2), item.src, item.opts, function(png, err)
+         cb(png, err, config.scale / config.zoom)
       end)
    else
       to_png(item.path, function(png, err)
@@ -534,7 +551,7 @@ end
 
 local function place(buf, item, gen)
    local loading = item.loading
-      or (item.kind == 'mermaid' and '· rendering diagram…' or '· loading image…')
+      or (item.kind == 'diagram' and '· rendering diagram…' or '· loading image…')
    local mark = vim.api.nvim_buf_set_extmark(buf, ns, item.row, 0, {
       virt_lines = { { { loading, 'Comment' } } },
    })
@@ -563,15 +580,15 @@ local function place(buf, item, gen)
                { { '⚠ unreadable PNG: ' .. png, 'DiagnosticVirtualTextError' } },
             })
          end
-         local is_mermaid = item.kind == 'mermaid'
-         local max_cols = item.max_width or (is_mermaid and M.config.mermaid.max_width or M.config.max_width)
+         local limits = item.kind == 'diagram' and M.config[item.lang] or M.config
+         local max_cols = item.max_width or limits.max_width
          if item.width_px then
             max_cols = math.min(max_cols, math.max(1, math.ceil(item.width_px / kitty.cell_size())))
          end
          local cols, rows = fit(
             px_w / density, px_h / density,
             avail_cols(buf, max_cols),
-            item.max_height or (is_mermaid and M.config.mermaid.max_height or M.config.max_height)
+            item.max_height or limits.max_height
          )
          local img = images[item.key]
          if not img then
@@ -704,7 +721,9 @@ end
 
 -- Drop caches and re-render everything from scratch.
 function M.refresh()
-   mermaid.clear_failures()
+   for _, diagram in pairs(diagrams) do
+      diagram.clear_failures()
+   end
    for _, img in pairs(images) do
       kitty.delete(img.id)
       img.sent = false
@@ -760,9 +779,13 @@ function M.setup(opts)
          image_buffer(ev.buf, ev.match)
       end,
    })
-   -- Mermaid's theme may flip with 'background'.
+   -- Diagram themes may flip with 'background', and d2 diagrams carry the
+   -- editor's background color.
    au('OptionSet', {
       pattern = 'background',
+      callback = render_all,
+   })
+   au('ColorScheme', {
       callback = render_all,
    })
    -- The terminal forgets transmitted images while Neovim is suspended, and
@@ -845,7 +868,7 @@ function M.setup(opts)
       complete = function()
          return { 'toggle', 'enable', 'disable', 'refresh' }
       end,
-      desc = 'Inline images and mermaid diagrams',
+      desc = 'Inline images and diagrams',
    })
 
    -- Prune cache entries untouched for 30 days. Keys embed mtime/content
