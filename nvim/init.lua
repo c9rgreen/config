@@ -1,6 +1,6 @@
 -- Options
 vim.opt.virtualedit = 'all'
-vim.opt.fillchars = { diff = ' ', fold = ' ' }
+vim.opt.fillchars = { diff = ' ', fold = ' ', eob = ' ' }
 vim.opt.wildignorecase = true
 vim.opt.shell = 'fish' -- for :terminal, :!, and system()
 vim.opt.diffopt:append('vertical,iwhiteall,algorithm:histogram')
