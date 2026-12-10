@@ -85,20 +85,6 @@ function M.export(args, cb)
    end)
 end
 
--- The open interval, or nil when nothing is tracked (timew then refuses
--- the DOM reference, which is not an error here).
-function M.active(cb)
-   M.run({ 'get', 'dom.active.json' }, function(res)
-      local iv = res.code == 0 and decode(res.stdout) or nil
-      if type(iv) ~= 'table' then
-         return cb(nil)
-      end
-      iv.tags = iv.tags or {}
-      iv.from = M.epoch(iv.start)
-      cb(iv)
-   end)
-end
-
 -- Every tag in use, from tags.data, which timew keeps as JSON with a count
 -- per tag. Read directly: `timew get dom.tags` joins tags with spaces, which
 -- loses the boundaries of tags like "Fix the thing".

@@ -8,7 +8,7 @@
 --                              timew's own chart, in colour
 -- require('timew.pick').open() switches to a recent tag set
 -- require('timew.status').section()
---                              the open interval, for the statusline
+--                              today's tracked time, for the statusline
 --
 -- Timewarrior stays the only store: every view is read from `timew export`
 -- and every change is a `timew` command, so the shell, Taskwarrior's
@@ -33,7 +33,7 @@ M.config = {
    taskwarrior = true,
    -- How far back the picker looks for tag sets.
    pick_days = 30,
-   -- Statusline icon, or a function from seconds elapsed to one. The
+   -- Statusline icon, or a function from seconds tracked today to one. The
    -- default is a clock face whose hand moves every five minutes.
    icon = function(elapsed)
       local tick = math.floor(elapsed / 300) % 12

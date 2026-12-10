@@ -182,7 +182,7 @@ require('mini.statusline').setup({
          local filename      = MiniStatusline.section_filename({ trunc_width = 140 })
          local fileinfo      = MiniStatusline.section_fileinfo({ trunc_width = 120 })
          local search        = MiniStatusline.section_searchcount({ trunc_width = 75 })
-         -- Current Timewarrior interval, empty when not tracking.
+         -- Time tracked today, empty when not tracking.
          local timew         = require('timew.status').section({ trunc_width = 120, hl = 'MiniStatuslineFileinfo' })
          -- Like section_location, with powerline markers as separators.
          local location      = MiniStatusline.is_truncated(75)
