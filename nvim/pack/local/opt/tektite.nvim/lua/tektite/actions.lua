@@ -211,28 +211,6 @@ function M.search_tag(tag)
    })
 end
 
-function M.open_theme_picker()
-   local original = vim.g.colors_name
-   local items = {}
-   for _, name in ipairs(vim.fn.getcompletion('', 'color')) do
-      items[#items + 1] = { text = name, name = name }
-   end
-   local function apply(name)
-      pcall(vim.cmd.colorscheme, name)
-   end
-   picker.open({
-      title = 'Change theme',
-      items = items,
-      on_move = function(item) apply(item.name) end,
-      on_select = function(item) apply(item.name) end,
-      on_cancel = function()
-         if original then
-            apply(original)
-         end
-      end,
-   })
-end
-
 function M.open_vaults()
    local items = {}
    for _, v in ipairs(require('tektite.vault').known()) do
@@ -446,7 +424,6 @@ M.list = {
    previous_tab = { desc = 'Previous tab', fn = function() require('tektite.tabs').step(ws(), -1) end },
    rename_note = { desc = 'Rename note (updates links)', fn = function() require('tektite.ops').rename_prompt(ws()) end },
    delete_note = { desc = 'Delete note', fn = function() require('tektite.ops').delete(ws()) end },
-   open_theme_picker = { desc = 'Change theme', fn = M.open_theme_picker },
    cycle_side_panel = { desc = 'Cycle side panel', fn = function() require('tektite.panel').cycle(ws(), 1) end },
    show_outline = { desc = 'Show outline', fn = function() require('tektite.panel').show(ws(), 'outline') end },
    show_backlinks = { desc = 'Show backlinks', fn = function() require('tektite.panel').show(ws(), 'backlinks') end },
@@ -546,7 +523,7 @@ M.order = {
    'open_graph', 'open_local_graph', 'cycle_side_panel', 'show_outline', 'show_backlinks',
    'show_tags', 'show_links', 'focus_explorer', 'focus_panel', 'toggle_left_sidebar',
    'toggle_right_sidebar', 'toggle_focus_mode', 'close_tab', 'reopen_closed_tab', 'next_tab',
-   'previous_tab', 'open_theme_picker', 'toggle_hints', 'open_in_obsidian', 'copy_uri',
+   'previous_tab', 'toggle_hints', 'open_in_obsidian', 'copy_uri',
    'open_vaults', 'refresh', 'help', 'open_palette', 'follow_link', 'back', 'forward',
 }
 

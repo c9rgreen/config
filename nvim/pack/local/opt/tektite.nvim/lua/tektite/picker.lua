@@ -1,6 +1,6 @@
 -- tektite.picker — a small fuzzy picker in two floats: a prompt line and a
 -- result list. Used by the quick switcher, vault search, find in note,
--- command palette and theme picker.
+-- command palette and vault list.
 --
 -- picker.open({
 --    title = 'Quick switcher',
@@ -9,8 +9,6 @@
 --    on_select = function(item, query, how) end,  -- how: edit|split|vsplit|tab
 --    on_create = function(query) end,              -- offers "Create ..." row
 --    create_label = 'Create note',
---    on_move = function(item) end,
---    on_cancel = function() end,
 --    keys = { ['<C-f>'] = function(query) end },   -- extra prompt keys
 --    query = 'initial text',
 -- })
@@ -169,9 +167,6 @@ function M.open(opts)
          virt_text = { { string.format('%d', #st.results), 'Comment' } },
          virt_text_pos = 'right_align',
       })
-      if opts.on_move and current() then
-         opts.on_move(current())
-      end
    end
 
    local function set_results(res)
@@ -251,16 +246,6 @@ function M.open(opts)
       end
       st.sel = (st.sel - 1 + delta) % n + 1
       pcall(vim.api.nvim_win_set_cursor, lwin, { st.sel, 0 })
-      if opts.on_move and current() then
-         opts.on_move(current())
-      end
-   end
-
-   local function cancel()
-      close()
-      if opts.on_cancel then
-         vim.schedule(opts.on_cancel)
-      end
    end
 
    local map = function(lhs, fn)
@@ -270,8 +255,8 @@ function M.open(opts)
    map('<C-v>', function() choose('vsplit') end)
    map('<C-s>', function() choose('split') end)
    map('<C-t>', function() choose('tab') end)
-   map('<Esc>', cancel)
-   map('<C-c>', cancel)
+   map('<Esc>', close)
+   map('<C-c>', close)
    map('<Down>', function() move(1) end)
    map('<C-n>', function() move(1) end)
    map('<C-j>', function() move(1) end)
@@ -300,7 +285,7 @@ function M.open(opts)
       callback = function()
          vim.schedule(function()
             if not st.closed then
-               cancel()
+               close()
             end
          end)
       end,

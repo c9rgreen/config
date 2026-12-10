@@ -27,7 +27,7 @@ copy Emeraldian's own editor; Neovim does the editing:
 | Comments, highlights, footnotes, Mermaid | `%%comments%%` hidden in reading mode and dimmed while editing; `==highlights==` coloured; footnotes as superscripts, `<CR>` jumps between a reference and its definition, `K` previews one; a label for ` ```mermaid ` blocks (the diagram is not drawn) |
 | Excalidraw drawings | `![[Drawing.excalidraw]]` embeds are drawn inline, and a drawing file shows its picture in reading mode, redrawn when the file changes. Needs the glimpse image module and `@excalidraw/cli` (see Requirements) |
 | Headings, callouts, tasks, math | `§` heading markers (`##` shows as `§§`), mini.icons glyphs before links, callout icons and colours, task checkboxes with an icon per state (`[ ]` `[x]` `[/]` `[-]` `[>]` `[<]` `[!]` `[?]` `[*]`; Nerd Font glyphs with mini.icons, done and cancelled struck through), `$…$` typeset as Unicode in reading mode |
-| Themes | Your colorschemes. `<leader>t` shows a live-preview picker. Every highlight group links to standard groups |
+| Themes | Your colorscheme. Every highlight group links to standard groups |
 | `obsidian://` URIs, open in Obsidian | `nvim 'obsidian://open?vault=Notes&file=Idea'`, `<leader>O` opens the note in Obsidian |
 | Vim mode, `:w`, `:q` … | Neovim |
 
@@ -139,7 +139,7 @@ require('tektite').setup({
 ```
 
 To drop a binding, set it to `false`, for example
-`keys = { global = { ['<leader>t'] = false } }`. To see every action name,
+`keys = { global = { ['<leader>w'] = false } }`. To see every action name,
 run `:Tektite <Tab>` or open the palette.
 
 For your statusline, `require('tektite').status()` returns text like

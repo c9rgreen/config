@@ -149,8 +149,8 @@ palette:
 
 open_switcher open_search find_in_note open_palette new_note daily_note
 save toggle_mode follow_link close_tab reopen_closed_tab next_tab
-previous_tab rename_note delete_note open_theme_picker cycle_side_panel
-show_outline show_backlinks show_tags show_links focus_explorer focus_panel
+previous_tab rename_note delete_note cycle_side_panel show_outline
+show_backlinks show_tags show_links focus_explorer focus_panel
 toggle_left_sidebar toggle_right_sidebar toggle_focus_mode open_graph
 open_local_graph refresh back forward toggle_task preview_footnote insert_link
 open_in_obsidian copy_uri toggle_hints open_vaults help
@@ -161,7 +161,7 @@ open_in_obsidian copy_uri toggle_hints open_vaults help
 See the README for the full table of defaults. >lua
     require('tektite').setup({
       default_mode = 'editing',
-      keys = { preset = 'emeraldian', global = { ['<leader>t'] = false } },
+      keys = { preset = 'emeraldian', global = { ['<leader>w'] = false } },
     })
 <
 Icons: with "icons" = 'auto' (the default), file and folder icons from

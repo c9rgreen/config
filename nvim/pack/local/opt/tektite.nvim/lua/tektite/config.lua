@@ -128,7 +128,6 @@ M.defaults = {
          ['<leader>k'] = 'cycle_side_panel',
          ['<leader>x'] = 'close_tab',
          ['<leader>X'] = 'reopen_closed_tab',
-         ['<leader>t'] = 'open_theme_picker',
          ['<leader>r'] = 'refresh',
          ['<leader>[' ] = 'toggle_left_sidebar',
          ['<leader>]'] = 'toggle_right_sidebar',
