@@ -108,6 +108,13 @@ local function show(t)
    map('d', act(actions.done), 'Mark done')
    map('s', act(actions.toggle), 'Start or stop')
    map('D', act(actions.due), 'Set due date')
+   for _, k in ipairs(actions.due_keys()) do
+      map(k[1], function()
+         local count = vim.v.count1
+         close()
+         k[2]({ t }, count)
+      end, k[3])
+   end
    map('P', act(actions.project), 'Set project')
    map('t', act(actions.tag), 'Tag')
    map('m', act(actions.modify), 'Modify')

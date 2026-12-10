@@ -374,6 +374,16 @@ local KEYS = {
    { 'nx', 'd', 'Mark done' },
    { 'nx', 's', 'Start or stop' },
    { 'nx', 'D', 'Set or clear the due date' },
+   { 'nx', 'wd', 'Due today' },
+   { 'nx', 'wt', 'Due tomorrow' },
+   { 'nx', 'ww', 'Due at the end of the work week' },
+   { 'nx', 'wm', 'Due next Monday' },
+   { 'nx', 'wn', 'Due a week from today' },
+   { 'nx', 'wM', 'Due at the end of the month' },
+   { 'nx', 'w1-w9', 'Due in 1 to 9 days' },
+   { 'nx', 'wx', 'Clear the due date' },
+   { 'nx', '>', 'Due a day later ([count] days)' },
+   { 'nx', '<', 'Due a day earlier ([count] days)' },
    { 'nx', 'P', 'Set the project' },
    { 'nx', 't', 'Add tags (-tag removes)' },
    { 'nx', 'm', 'Modify' },
@@ -464,6 +474,13 @@ local function keymaps(buf)
    map('nx', 'd', task(actions.done), 'Mark done')
    map('nx', 's', task(actions.toggle), 'Start or stop')
    map('nx', 'D', task(actions.due), 'Set due date')
+   for _, k in ipairs(actions.due_keys()) do
+      map('nx', k[1], function()
+         -- Read the count first: leaving the visual selection resets it.
+         local count = vim.v.count1
+         task(function(ts) k[2](ts, count) end)()
+      end, k[3])
+   end
    map('nx', 'P', task(actions.project), 'Set project')
    map('nx', 't', task(actions.tag), 'Tag')
    map('nx', 'm', task(actions.modify), 'Modify')

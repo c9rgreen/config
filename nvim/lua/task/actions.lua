@@ -128,6 +128,50 @@ function M.due(tasks)
    end)
 end
 
+-- Set the due date to a Taskwarrior date expression, or clear it with ''.
+function M.set_due(tasks, value)
+   sequence({ cmd(tasks, 'modify', 'due:' .. value) })
+end
+
+-- Move each task's due date by `days` (negative is earlier), keeping its
+-- time of day. A task with no due date starts from the end of today.
+function M.shift_due(tasks, days)
+   local cmds = {}
+   for _, t in ipairs(tasks) do
+      local d = os.date('*t', cli.epoch(t.due) or os.time())
+      if not t.due then
+         d.hour, d.min, d.sec = 23, 59, 59
+      end
+      -- os.time normalizes the day across months and DST.
+      d.day, d.isdst = d.day + days, nil
+      cmds[#cmds + 1] = cmd({ t }, 'modify', 'due:' .. os.date('%Y-%m-%dT%H:%M:%S', os.time(d)))
+   end
+   sequence(cmds)
+end
+
+-- Keys that set a due date in one stroke, for the report and the detail
+-- float: { lhs, fn(tasks, count), desc }. Each date is the end of its day,
+-- since today, tomorrow and day names mean midnight at the start.
+function M.due_keys()
+   local keys = {}
+   local function due(lhs, value, desc)
+      keys[#keys + 1] = { lhs, function(tasks) M.set_due(tasks, value) end, desc }
+   end
+   due('wd', 'eod', 'Due today')
+   due('wt', 'eod+1d', 'Due tomorrow')
+   due('ww', 'eoww', 'Due at the end of the work week')
+   due('wm', 'monday+1d-1s', 'Due next Monday')
+   due('wn', 'eod+1wk', 'Due a week from today')
+   due('wM', 'eom', 'Due at the end of the month')
+   for n = 1, 9 do
+      due('w' .. n, 'eod+' .. n .. 'd', ('Due in %d day%s'):format(n, n == 1 and '' or 's'))
+   end
+   due('wx', '', 'Clear the due date')
+   keys[#keys + 1] = { '>', function(tasks, count) M.shift_due(tasks, count) end, 'Due a day later' }
+   keys[#keys + 1] = { '<', function(tasks, count) M.shift_due(tasks, -count) end, 'Due a day earlier' }
+   return keys
+end
+
 -- Add tags, or remove them with a leading -. Bare words are added, so
 -- "work urgent" and "+work +urgent" do the same. With one task the prompt
 -- names its current tags. Tab completes the tags in use.
