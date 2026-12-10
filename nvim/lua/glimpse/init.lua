@@ -6,6 +6,13 @@
 -- the space and the image is drawn on top of them (see glimpse/kitty.lua).
 -- Opening an image file directly shows it in the buffer as well.
 --
+-- Other plugins can add images of their own with register_provider(): a
+-- provider is called on every scan with (buf, lines) and returns items
+-- { row, key, render = function(cb) }, where cb(png, err, density) and err
+-- may be { text, hl } to show a notice instead of an error. Optional fields:
+-- loading (placeholder text), max_width / max_height (cells, in place of
+-- the configured caps) and width_px (a further cap in pixels).
+--
 -- Commands: :Glimpse [toggle|enable|disable|refresh]
 -- Buffer variables: set b:glimpse_base_dir to say which folder relative image
 -- links start from, for buffers that are not backed by a real file.
@@ -33,6 +40,7 @@ local ns = vim.api.nvim_create_namespace('glimpse')
 local ns_paint = vim.api.nvim_create_namespace('glimpse.paint')
 local cache_dir = vim.fs.joinpath(vim.fn.stdpath('cache'), 'glimpse')
 
+local providers = {} -- name -> function(buf, lines) -> items
 local bufs = {}   -- buf -> { enabled, gen, timer, static }
 local images = {} -- item key -> { id, sent }; not tied to a size, so a window
                   -- of a different width reuses the same image
@@ -155,7 +163,23 @@ local function scan(buf)
       end
       i = i + 1
    end
+   for name, provide in pairs(providers) do
+      local ok, res = pcall(provide, buf, lines)
+      if ok and type(res) == 'table' then
+         for _, item in ipairs(res) do
+            item.kind = 'provider'
+            items[#items + 1] = item
+         end
+      elseif not ok then
+         vim.notify_once(('glimpse: provider %s failed: %s'):format(name, res), vim.log.levels.WARN)
+      end
+   end
    return items
+end
+
+-- Add or replace a named image provider (see the top of this file).
+function M.register_provider(name, fn)
+   providers[name] = fn
 end
 
 -- ── rendering ─────────────────────────────────────────────────────────────
@@ -207,7 +231,11 @@ end
 -- cb(png|nil, err|nil, density) — density divides pixel size when computing
 -- the cell box, so 2x-rendered mermaid PNGs display at their intended size.
 local function resolve_png(item, cb)
-   if item.kind == 'mermaid' then
+   if item.kind == 'provider' then
+      item.render(function(png, err, density)
+         cb(png, err, density or 1)
+      end)
+   elseif item.kind == 'mermaid' then
       local opts = { cmd = M.config.mermaid.cmd, theme = item.theme, scale = M.config.mermaid.scale }
       mermaid.render(item.key:sub(3), item.src, opts, function(png, err)
          cb(png, err, M.config.mermaid.scale / M.config.mermaid.zoom)
@@ -505,7 +533,8 @@ local function schedule_paint(force)
 end
 
 local function place(buf, item, gen)
-   local loading = item.kind == 'mermaid' and '· rendering diagram…' or '· loading image…'
+   local loading = item.loading
+      or (item.kind == 'mermaid' and '· rendering diagram…' or '· loading image…')
    local mark = vim.api.nvim_buf_set_extmark(buf, ns, item.row, 0, {
       virt_lines = { { { loading, 'Comment' } } },
    })
@@ -521,6 +550,9 @@ local function place(buf, item, gen)
             return
          end
          if not png then
+            if type(err) == 'table' then
+               return set_virt_lines(buf, mark, pos[1], { { { err.text, err.hl or 'Comment' } } })
+            end
             return set_virt_lines(buf, mark, pos[1], {
                { { '⚠ ' .. (err or 'render failed'), 'DiagnosticVirtualTextError' } },
             })
@@ -532,10 +564,14 @@ local function place(buf, item, gen)
             })
          end
          local is_mermaid = item.kind == 'mermaid'
+         local max_cols = item.max_width or (is_mermaid and M.config.mermaid.max_width or M.config.max_width)
+         if item.width_px then
+            max_cols = math.min(max_cols, math.max(1, math.ceil(item.width_px / kitty.cell_size())))
+         end
          local cols, rows = fit(
             px_w / density, px_h / density,
-            avail_cols(buf, is_mermaid and M.config.mermaid.max_width or M.config.max_width),
-            is_mermaid and M.config.mermaid.max_height or M.config.max_height
+            avail_cols(buf, max_cols),
+            item.max_height or (is_mermaid and M.config.mermaid.max_height or M.config.max_height)
          )
          local img = images[item.key]
          if not img then
