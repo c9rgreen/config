@@ -86,8 +86,62 @@ From the shell: `nvim +'Tektite ~/Notes'` or
 `nvim 'obsidian://open?vault=Notes&file=Ideas'`.
 
 Each vault opens in its own tab page, with its own working directory
-(`:tcd`). `<leader>?` (or `?` in a sidebar or the graph) lists the keys for
-where you are.
+(`:tcd`).
+
+## Keys
+
+All mappings are buffer-local: they exist only in tektite's windows.
+`<leader>?` or `<F1>` (`?` in a sidebar or the graph) lists the keys for the
+window you are in, and the palette (`<leader>p`) lists every action with its
+keys. `:h tektite-mappings` has the full reference, including the editing
+helpers, the picker and the `emeraldian` preset.
+
+Everywhere in the workspace (`keys.global`):
+
+| Keys | Action |
+| --- | --- |
+| `<leader>ff` / `<leader>fg` / `<leader>/` | Quick switcher / search all notes / find in note (`<C-f>` there searches the vault) |
+| `<leader>p` | Command palette |
+| `<leader>n` / `<leader>d` / `<leader>w` | New note / daily note / save |
+| `[b` `]b` | Previous / next tab |
+| `<leader>x` / `<leader>X` | Close tab / reopen closed tab |
+| `<M-Left>` `<M-Right>` | Jump back / forward |
+| `<leader>e` / `<leader>o` | Focus the explorer / side panel |
+| `<leader>k` | Next side panel view |
+| `<leader>[` / `<leader>]` | Toggle the explorer / side panel |
+| `<F8>` | Focus mode |
+| `<leader>g` / `<leader>G` | Graph / local graph |
+| `<leader>r`, `<F5>` | Reload the vault |
+| `<leader>?`, `<F1>` | Key help |
+
+In notes (`keys.note`, `keys.insert`):
+
+| Keys | Action |
+| --- | --- |
+| `<CR>`, `gf` | Follow link, footnote, tag or URL |
+| `<C-e>` | Toggle reading / editing (`i` `a` `o` … also start editing) |
+| `K` | Preview footnote |
+| `<leader>c` | Toggle task checkbox |
+| `<leader>l` | Insert link to a note |
+| `<leader>id` / `<leader>it` | Insert date / time (`<C-g>d` / `<C-g>t` in Insert mode) |
+| `<leader>R` / `<leader>D` | Rename (updates links) / delete note |
+| `<leader>O` | Open in Obsidian |
+
+The explorer, side panel and graph have their own single-letter keys; press
+`?` in them, or see `:h tektite-mappings-explorer`, `-panel` and `-graph`.
+
+To change a key, map it to an action name; to remove one, set it to `false`:
+
+```lua
+require('tektite').setup({
+  keys = {
+    global = { ['<leader>w'] = false, ['<leader>s'] = 'save' },
+    note = { ['<leader>t'] = 'toggle_task' },
+  },
+})
+```
+
+Action names are in `:h tektite-actions`, or run `:Tektite <Tab>`.
 
 ## Configuration
 
@@ -127,7 +181,7 @@ require('tektite').setup({
   graph = { labels = true, unresolved = true, tags = false, local_depth = 1, budget = 12 },
   keys = {
     preset = 'leader',      -- 'emeraldian' also binds <C-p>, <C-t>, <C-n>, <C-s>, <C-g>, <C-k>, <C-f>, ...
-    global = { ['<leader>ff'] = 'open_switcher', --[[ ... ]] },
+    global = { ['<leader>ff'] = 'open_switcher', --[[ ... ]] },  -- see Keys above
     note = { ['<CR>'] = 'follow_link', --[[ ... ]] },
     insert = { ['<C-g>d'] = 'insert_date', ['<C-g>t'] = 'insert_time' },  -- Insert mode in notes
   },
@@ -137,10 +191,6 @@ require('tektite').setup({
   },
 })
 ```
-
-To drop a binding, set it to `false`, for example
-`keys = { global = { ['<leader>w'] = false } }`. To see every action name,
-run `:Tektite <Tab>` or open the palette.
 
 For your statusline, `require('tektite').status()` returns text like
 `READING · 312 words · 4 backlinks`.

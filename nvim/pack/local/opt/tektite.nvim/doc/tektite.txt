@@ -4,12 +4,13 @@
 CONTENTS                                                    *tektite*
 
   1. Commands ............................ |tektite-commands|
-  2. Layout .............................. |tektite-layout|
-  3. Notes ............................... |tektite-notes|
-  4. Graph ............................... |tektite-graph|
-  5. Actions ............................. |tektite-actions|
-  6. Configuration ....................... |tektite-config|
-  7. Highlights .......................... |tektite-highlights|
+  2. Mappings ............................ |tektite-mappings|
+  3. Layout .............................. |tektite-layout|
+  4. Notes ............................... |tektite-notes|
+  5. Graph ............................... |tektite-graph|
+  6. Actions ............................. |tektite-actions|
+  7. Configuration ....................... |tektite-config|
+  8. Highlights .......................... |tektite-highlights|
 
 ==============================================================================
 1. COMMANDS                                                 *tektite-commands*
@@ -33,33 +34,171 @@ CONTENTS                                                    *tektite*
 :Tektite {action}         Run any action from |tektite-actions|.
 
 ==============================================================================
-2. LAYOUT                                                   *tektite-layout*
+2. MAPPINGS                                                 *tektite-mappings*
+
+Every mapping is buffer-local, so tektite's keys exist only in its own
+windows. To see the keys where you are, press <leader>? or <F1> (or ? in the
+explorer, side panel or graph); the list follows your "keys" settings. The
+palette (<leader>p) shows each action with its keys.
+
+The keys in the first three lists come from "keys" and can be changed or
+removed (|tektite-keys|). The other keys are fixed.
+
+Everywhere in the workspace ("keys.global")          *tektite-mappings-global*
+Notes, explorer, side panel and graph.
+
+  <leader>ff          open_switcher         Quick switcher: open a note
+  <leader>fg          open_search           Search all notes
+  <leader>/           find_in_note          Find in this note
+  <leader>p           open_palette          Command palette
+
+  <leader>n           new_note              New note
+  <leader>d           daily_note            Today's daily note
+  <leader>w           save                  Save note
+
+  [b  ]b              previous_tab/next_tab Previous / next tab
+  <leader>x           close_tab             Close tab
+  <leader>X           reopen_closed_tab     Reopen closed tab
+  <M-Left> <M-Right>  back/forward          Jump back / forward
+
+  <leader>e           focus_explorer        Focus the explorer
+  <leader>o           focus_panel           Focus the side panel
+  <leader>k           cycle_side_panel      Next side panel view
+  <leader>[           toggle_left_sidebar   Toggle the explorer
+  <leader>]           toggle_right_sidebar  Toggle the side panel
+  <F8>                toggle_focus_mode     Focus mode: hide sidebars, tabs
+
+  <leader>g           open_graph            Graph of the vault
+  <leader>G           open_local_graph      Graph of this note
+  <leader>r  <F5>     refresh               Reload the vault from disk
+  <leader>?  <F1>     help                  Keys for the current window
+
+In notes ("keys.note")                                 *tektite-mappings-note*
+Normal mode.
+
+  <CR>  gf            follow_link           Follow link, footnote, tag, URL
+  <C-e>               toggle_mode           Toggle reading / editing
+  K                   preview_footnote      Preview the footnote (else K)
+  <leader>c           toggle_task           Toggle a task checkbox
+  <leader>l           insert_link           Insert a link to a note
+  <leader>id          insert_date           Insert the date
+  <leader>it          insert_time           Insert the time
+  <leader>R           rename_note           Rename note, updating links
+  <leader>D           delete_note           Delete note
+  <leader>O           open_in_obsidian      Open this note in Obsidian
+
+Insert mode in notes ("keys.insert")                 *tektite-mappings-insert*
+
+  <C-g>d              insert_date           Type the date
+  <C-g>t              insert_time           Type the time
+
+Editing helpers                                     *tektite-mappings-editing*
+Fixed keys in notes. Each "editing" option turns its keys off.
+
+  i a I A o O         Normal   Start editing (leaves reading mode)
+  <CR>                Insert   Continue a list, task, numbered list or
+                               quote ("editing.list_continuation")
+  <Tab>  <S-Tab>      Insert   Nest / unnest a list item
+                               ("editing.list_indent")
+  [[                  Insert   Complete a note name; [[Note# a heading
+                               ("editing.link_completion")
+  <C-b> <C-i> <C-k>   Visual   Bold, italic, wrap as [text]()
+                               ("editing.visual_format")
+
+Explorer                                           *tektite-mappings-explorer*
+
+  <CR>  o  click      Open note / toggle folder
+  l  h                Expand folder or open note / collapse folder
+  <Space>             Toggle folder
+  L  H                Expand / collapse all folders
+  /                   Filter by name (<Esc> clears)
+  s                   Cycle sort: modified, created, name
+  a  A                New note / folder here
+  r                   Rename note or folder, updating links
+  d                   Delete note (to the trash)
+  y  Y                Copy path / wikilink
+  O                   Open with the system app
+  <C-v> <C-x> <C-t>   Open in vsplit / split / tab page
+  R                   Reload the vault
+  <Tab>  <S-Tab>      Next / previous pane
+  ?                   Keys
+  q                   Close the explorer
+
+Side panel                                            *tektite-mappings-panel*
+
+  <CR>  o  dbl-click  Jump to heading, open note or expand tag
+  >  <                Next / previous view
+  1 2 3 4             Outline, Backlinks, Tags, Links
+  <C-v> <C-x>         Open in vsplit / split
+  <Tab>  <S-Tab>      Next / previous pane
+  ?                   Keys
+  q                   Close the panel
+
+Graph                                                 *tektite-mappings-graph*
+
+  h j k l             Pan
+  +  =  -  wheel      Zoom in / out
+  f                   Fit to the window
+  <Tab>  <S-Tab>      Next / previous node
+  arrow keys          Nearest node in that direction
+  c                   Centre on the selected node
+  <CR>  o  dbl-click  Open the selected node
+  L  u  t             Toggle labels / unresolved links / tags
+  r                   Rebuild the layout
+  g                   Switch between global and local graph
+  [  ]                Local graph depth
+  ?                   Keys
+  q  <Esc>            Back to the note
+
+Picker                                               *tektite-mappings-picker*
+tektite's own picker: switcher, search, find in note, vaults, and the
+palette when mini.pick is not used. Insert and Normal mode.
+
+  <CR>                Open
+  <C-v> <C-s> <C-t>   Open in vsplit / split / tab page
+  <C-n> <C-j> <Tab> <Down>   Next item
+  <C-p> <C-k> <S-Tab> <Up>   Previous item
+  <PageDown> <PageUp> Next / previous page
+  <C-f>               Find in note only: search all notes for the query
+  <Esc>  <C-c>        Close
+
+Emeraldian preset                               *tektite-mappings-emeraldian*
+"keys.preset" = 'emeraldian' adds the Ctrl shortcuts of the Emeraldian TUI to
+"keys.global". They shadow some Vim defaults (<C-f>, <C-g>, <C-t>, ...).
+
+  <C-p>               open_palette          <C-S-f>   open_search
+  <C-t>               open_switcher         <C-f>     find_in_note
+  <C-n>               new_note              <C-s>     save
+  <C-g>               open_graph            <C-S-g>   open_local_graph
+  <C-k>               cycle_side_panel      <F11>     toggle_focus_mode
+  <C-Tab> <C-PageDown>       next_tab       <F3>      close_tab
+  <C-S-Tab> <C-PageUp>       previous_tab   <C-S-t>   reopen_closed_tab
+
+==============================================================================
+3. LAYOUT                                                   *tektite-layout*
 
 Each vault opens in its own tab page: the explorer on the left, notes in the
 middle and the side panel on the right. The winbar of the note window lists
 the vault's open notes as tabs (click to switch, middle-click to close), and
 shows the mode, word count and backlink count on the right.
 
-Explorer keys: <CR>/o/l open or toggle, h collapse, <Space> fold, H/L
-collapse/expand all, / live filter (<Esc> clears), s cycle sort, a/A new
-note/folder, r rename, d delete, y/Y copy path/wikilink, O open with the
-system app, <C-v>/<C-x>/<C-t> open in vsplit/split/tab, q close.
-
-Side panel keys: <CR>/o jump or open (or expand a tag), </> cycle views,
-1-4 pick a view, q close.
+The explorer lists the vault's notes and folders, sorted by "explorer.sort".
+The side panel shows one of the Outline, Backlinks, Tags and Links views.
+Keys: |tektite-mappings-explorer|, |tektite-mappings-panel|.
 
 <Tab>/<S-Tab> in a sidebar moves between explorer, note and panel.
 Sidebar windows use 'winfixbuf', so files always open in the note window.
 
 ==============================================================================
-3. NOTES                                                    *tektite-notes*
+4. NOTES                                                    *tektite-notes*
 
 Reading mode renders the note: links show their alias or name, unresolved
 links are dimmed, headings are marked with § for each # (## shows as §§,
 see "render.heading"), links to files get a mini.icons glyph, task
-checkboxes get an icon per state (see "render.tasks"), bullets •, callouts get an icon and colour, $math$ is typeset as
-Unicode and --- becomes a rule. The buffer is
-read-only; i, a, I, A, o and O switch to editing first. <C-e> toggles.
+checkboxes get an icon per state (see "render.tasks"), bullets show as •,
+callouts get an icon and colour, $math$ is typeset as Unicode and ---
+becomes a rule. The buffer is read-only; i, a, I, A, o and O switch to
+editing first. <C-e> toggles.
 In editing mode the cursor line shows its raw Markdown.
 
 <CR>/gf follows the wikilink, Markdown link, footnote, #tag or URL under
@@ -133,30 +272,61 @@ neighbouring tab, so the layout does not change. <leader>X reopens it.
 Notes are saved when you leave them or Neovim loses focus ("auto_save").
 
 ==============================================================================
-4. GRAPH                                                    *tektite-graph*
+5. GRAPH                                                    *tektite-graph*
 
-hjkl pan, + - (or the mouse wheel) zoom, f fit, <Tab>/<S-Tab> step through
-nodes, arrows pick the nearest node in that direction, c centre on it,
-<CR> or double-click opens it. L labels, u unresolved links, t tags,
-r rebuild the layout, g switch between global and local graph, [ ] local
-graph depth, q back to the note.
-
-==============================================================================
-5. ACTIONS                                                  *tektite-actions*
-
-Bind any of these in "keys", run them with :Tektite {action} or from the
-palette:
-
-open_switcher open_search find_in_note open_palette new_note daily_note
-save toggle_mode follow_link close_tab reopen_closed_tab next_tab
-previous_tab rename_note delete_note cycle_side_panel show_outline
-show_backlinks show_tags show_links focus_explorer focus_panel
-toggle_left_sidebar toggle_right_sidebar toggle_focus_mode open_graph
-open_local_graph refresh back forward toggle_task preview_footnote insert_link
-open_in_obsidian copy_uri toggle_hints open_vaults help
+<leader>g draws the whole vault and <leader>G the notes around the current
+one, as a force-directed layout in braille. The mouse can click and
+double-click nodes. "graph" sets what is shown.
+Keys: |tektite-mappings-graph|.
 
 ==============================================================================
-6. CONFIGURATION                                            *tektite-config*
+6. ACTIONS                                                  *tektite-actions*
+
+Bind any of these in "keys" (|tektite-keys|), run them with :Tektite {action}
+or from the palette. Default keys: |tektite-mappings|.
+
+  open_switcher         Quick switcher: open a note
+  open_search           Search all notes
+  find_in_note          Find in this note
+  open_palette          Command palette
+  open_vaults           Open another vault
+  new_note              New note
+  daily_note            Today's daily note
+  save                  Save note
+  rename_note           Rename note, updating links
+  delete_note           Delete note
+  toggle_mode           Toggle reading / editing
+  follow_link           Follow the link under the cursor
+  back  forward         Jump back / forward
+  toggle_task           Toggle a task checkbox
+  preview_footnote      Preview the footnote under the cursor
+  insert_link           Insert a link to a note
+  insert_date           Insert the date (also in "keys.insert")
+  insert_time           Insert the time (also in "keys.insert")
+  next_tab              Next tab
+  previous_tab          Previous tab
+  close_tab             Close tab
+  reopen_closed_tab     Reopen closed tab
+  cycle_side_panel      Next side panel view
+  show_outline          Side panel: Outline
+  show_backlinks        Side panel: Backlinks
+  show_tags             Side panel: Tags
+  show_links            Side panel: outgoing Links
+  focus_explorer        Focus the explorer
+  focus_panel           Focus the side panel
+  toggle_left_sidebar   Toggle the explorer
+  toggle_right_sidebar  Toggle the side panel
+  toggle_focus_mode     Focus mode: hide sidebars, tabs and statusline
+  toggle_hints          Toggle the key hints in the sidebar statuslines
+  open_graph            Graph of the vault
+  open_local_graph      Graph of this note
+  refresh               Reload the vault from disk
+  open_in_obsidian      Open this note in Obsidian
+  copy_uri              Copy an obsidian:// link to this note
+  help                  Keys for the current window
+
+==============================================================================
+7. CONFIGURATION                                            *tektite-config*
 
 See the README for the full table of defaults. >lua
     require('tektite').setup({
@@ -164,6 +334,20 @@ See the README for the full table of defaults. >lua
       keys = { preset = 'emeraldian', global = { ['<leader>w'] = false } },
     })
 <
+                                                            *tektite-keys*
+Keys: "keys.global", "keys.note" and "keys.insert" map a key to an action
+name (|tektite-actions|). Your entries are added to the defaults
+(|tektite-mappings|); set one to false to remove it. >lua
+    keys = {
+      global = { ['<leader>w'] = false, ['<leader>s'] = 'save' },
+      note = { ['<leader>t'] = 'toggle_task' },
+    }
+<
+"keys.insert" takes only insert_date and insert_time. "keys.preset" =
+'emeraldian' adds |tektite-mappings-emeraldian|; your own entries win over
+the preset. The keys of the sidebars, graph and picker are fixed; the
+"editing" options turn off the editing helpers.
+
 Icons: with "icons" = 'auto' (the default), file and folder icons from
 mini.icons appear in the explorer, pickers, side panel and tabs once
 `require('mini.icons').setup()` has run. true also warns when it has not;
@@ -181,7 +365,7 @@ State (expanded folders, sort order, panel view, last note) is kept in
 stdpath('state')/tektite/state.json, or $TEKTITE_STATE_FILE.
 
 ==============================================================================
-7. HIGHLIGHTS                                               *tektite-highlights*
+8. HIGHLIGHTS                                               *tektite-highlights*
 
 All groups link to standard groups, so the active colorscheme is the theme.
 Override any of them: TektiteLink, TektiteLinkUnresolved, TektiteTag,
