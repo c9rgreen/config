@@ -1,0 +1,110 @@
+{
+  "manifest_version": 2,
+  "name": "Cyclotron",
+  "version": "1.0.0",
+  "description": "The Cyclotron palette from the Neovim colorscheme (nvim/colors/cyclotron.lua): warm paper neutrals, an orange accent. Light and dark variants follow the system appearance.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "cyclotron@theme.local",
+      "strict_min_version": "128.0"
+    }
+  },
+  "theme": {
+    "colors": {
+      "frame": "#e9e7df",
+      "frame_inactive": "#e9e7df",
+      "tab_background_text": "#4a4538",
+      "tab_background_separator": "#d4d1c7",
+      "tab_selected": "#f2f0e8",
+      "tab_text": "#2a2920",
+      "tab_line": "#b84820",
+      "tab_loading": "#b84820",
+
+      "toolbar": "#f2f0e8",
+      "toolbar_text": "#2a2920",
+      "toolbar_top_separator": "#d4d1c7",
+      "toolbar_bottom_separator": "#d4d1c7",
+      "toolbar_vertical_separator": "#d4d1c7",
+      "bookmark_text": "#2a2920",
+      "icons": "#4a4538",
+      "icons_attention": "#b84820",
+      "button_background_hover": "rgba(203, 200, 188, 0.6)",
+      "button_background_active": "#cbc8bc",
+      "focus_outline": "#b84820",
+
+      "toolbar_field": "#e9e7df",
+      "toolbar_field_text": "#2a2920",
+      "toolbar_field_border": "#d4d1c7",
+      "toolbar_field_focus": "#f2f0e8",
+      "toolbar_field_text_focus": "#2a2920",
+      "toolbar_field_border_focus": "#b84820",
+      "toolbar_field_highlight": "#cbc8bc",
+      "toolbar_field_highlight_text": "#2a2920",
+
+      "popup": "#e9e7df",
+      "popup_text": "#2a2920",
+      "popup_border": "#d4d1c7",
+      "popup_highlight": "#cbc8bc",
+      "popup_highlight_text": "#2a2920",
+
+      "sidebar": "#e9e7df",
+      "sidebar_text": "#2a2920",
+      "sidebar_border": "#d4d1c7",
+      "sidebar_highlight": "#cbc8bc",
+      "sidebar_highlight_text": "#2a2920",
+
+      "ntp_background": "#f2f0e8",
+      "ntp_text": "#2a2920",
+      "ntp_card_background": "#e9e7df"
+    }
+  },
+  "dark_theme": {
+    "colors": {
+      "frame": "#201f19",
+      "frame_inactive": "#201f19",
+      "tab_background_text": "#c4beaf",
+      "tab_background_separator": "#323028",
+      "tab_selected": "#1a1813",
+      "tab_text": "#cfcec3",
+      "tab_line": "#fd8760",
+      "tab_loading": "#fd8760",
+
+      "toolbar": "#1a1813",
+      "toolbar_text": "#cfcec3",
+      "toolbar_top_separator": "#323028",
+      "toolbar_bottom_separator": "#323028",
+      "toolbar_vertical_separator": "#323028",
+      "bookmark_text": "#cfcec3",
+      "icons": "#c4beaf",
+      "icons_attention": "#fd8760",
+      "button_background_hover": "rgba(58, 56, 46, 0.6)",
+      "button_background_active": "#3a382e",
+      "focus_outline": "#fd8760",
+
+      "toolbar_field": "#201f19",
+      "toolbar_field_text": "#cfcec3",
+      "toolbar_field_border": "#323028",
+      "toolbar_field_focus": "#1a1813",
+      "toolbar_field_text_focus": "#cfcec3",
+      "toolbar_field_border_focus": "#fd8760",
+      "toolbar_field_highlight": "#3a382e",
+      "toolbar_field_highlight_text": "#cfcec3",
+
+      "popup": "#201f19",
+      "popup_text": "#cfcec3",
+      "popup_border": "#323028",
+      "popup_highlight": "#3a382e",
+      "popup_highlight_text": "#cfcec3",
+
+      "sidebar": "#201f19",
+      "sidebar_text": "#cfcec3",
+      "sidebar_border": "#323028",
+      "sidebar_highlight": "#3a382e",
+      "sidebar_highlight_text": "#cfcec3",
+
+      "ntp_background": "#1a1813",
+      "ntp_text": "#cfcec3",
+      "ntp_card_background": "#201f19"
+    }
+  }
+}

@@ -116,3 +116,6 @@ lazygit
 # vim-plug and its plugins (vim/vimrc installs them)
 vim/autoload/plug.vim
 vim/plugged
+
+# Firefox prefs for this machine only
+firefox/user-local.js

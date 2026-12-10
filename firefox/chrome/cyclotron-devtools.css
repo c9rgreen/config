@@ -1,0 +1,157 @@
+/* Cyclotron for Firefox DevTools.
+ *
+ * The browser's own frame takes Cyclotron from the theme add-on
+ * (../cyclotron/manifest.json); an add-on theme cannot reach DevTools, so
+ * this sheet recolors it. Palette: nvim/colors/cyclotron.lua. Each value is
+ * light-dark(light, dark), so DevTools follows its own light/dark choice
+ * (Settings > Themes; "Auto" follows the browser, which follows the system).
+ *
+ * userContent.css and userChrome.css both import this file: DevTools'
+ * toolbox and panels load as content pages (about:devtools-toolbox), which
+ * only userContent.css reaches; a toolbox in its own window or the Browser
+ * Toolbox is chrome, which userChrome.css reaches. Firefox reads them only
+ * with toolkit.legacyUserProfileCustomizations.stylesheets = true (see
+ * ../user.js) and only at startup. The profile's chrome/ folder links here.
+ *
+ * Everything is !important: a user sheet's normal declarations lose to
+ * DevTools' own. High contrast mode keeps DevTools' system colors.
+ */
+
+@-moz-document url-prefix("chrome://devtools/"), url-prefix("about:devtools") {
+  :root:not([forced-colors-active]) {
+    /* Surfaces: bg, surface, highlight, border */
+    --theme-body-background: light-dark(#f2f0e8, #1a1813) !important;
+    --theme-body-emphasized-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-body-alternate-emphasized-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-sidebar-background: light-dark(#f2f0e8, #1a1813) !important;
+    --theme-tab-toolbar-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-toolbar-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-toolbar-alternate-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-toolbar-background-alt: light-dark(#e9e7df, #201f19) !important;
+    --theme-toolbar-background-hover: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-toolbar-hover: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-toolbar-alternate-hover: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-toolbar-hover-active: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-toolbar-background-highlighted: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-toolbar-color: light-dark(#4a4538, #c4beaf) !important;
+    --theme-toolbar-selected-color: light-dark(#b84820, #fd8760) !important;
+    --theme-toolbar-highlighted-color: light-dark(#3a7a4a, #77b884) !important;
+    --theme-toolbar-separator: light-dark(#d4d1c7, #323028) !important;
+    --theme-splitter-color: light-dark(#d4d1c7, #323028) !important;
+    --theme-emphasized-splitter-color: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-emphasized-splitter-color-hover: light-dark(#8a8478, #7c766a) !important;
+    --theme-button-background: light-dark(rgb(203 200 188 / 0.4), rgb(58 56 46 / 0.6)) !important;
+    --theme-button-active-background: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-popup-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-popup-color: light-dark(#2a2920, #cfcec3) !important;
+    --theme-popup-border-color: light-dark(#d4d1c7, #323028) !important;
+    --theme-popup-dimmed: light-dark(rgb(203 200 188 / 0.6), rgb(58 56 46 / 0.6)) !important;
+    --theme-select-background: light-dark(#e9e7df, #201f19) !important;
+    --theme-select-color: light-dark(#2a2920, #cfcec3) !important;
+    --theme-select-hover-border-color: light-dark(#8a8478, #7c766a) !important;
+    --theme-toolbarbutton-color: light-dark(#4a4538, #c4beaf) !important;
+    --theme-toolbarbutton-checked-color: light-dark(#b84820, #fd8760) !important;
+
+    /* Text: fg, dim, muted */
+    --theme-body-color: light-dark(#2a2920, #cfcec3) !important;
+    --theme-text-color-strong: light-dark(#2a2920, #cfcec3) !important;
+    --theme-text-color-alt: light-dark(#4a4538, #c4beaf) !important;
+    --theme-text-color-inactive: light-dark(#8a8478, #7c766a) !important;
+    --theme-comment: light-dark(#8a8478, #7c766a) !important;
+    --theme-link-color: light-dark(#3a6a90, #75a6cf) !important;
+    --theme-internal-link-color: light-dark(#3a6a90, #75a6cf) !important;
+    --theme-text-color-error: light-dark(#b83a2e, #fe7a6a) !important;
+    --theme-stack-trace-text: light-dark(#b83a2e, #fe7a6a) !important;
+
+    /* Selection and focus: the orange accent marks focus, like the frame */
+    --theme-selection-background: light-dark(#b84820, #fd8760) !important;
+    --theme-selection-color: light-dark(#f2f0e8, #1a1813) !important;
+    --theme-selection-background-hover: light-dark(#e9e7df, #201f19) !important;
+    --theme-selection-focus-background: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-text-selection-background: light-dark(#cbc8bc, #3a382e) !important;
+    --theme-text-selection-unfocused-background: light-dark(#d4d1c7, #323028) !important;
+    --theme-focus-outline-color: light-dark(#b84820, #fd8760) !important;
+
+    /* Icons */
+    --theme-icon-color: light-dark(#4a4538, #c4beaf) !important;
+    --theme-icon-dimmed-color: light-dark(#8a8478, #7c766a) !important;
+    --theme-icon-checked-color: light-dark(#b84820, #fd8760) !important;
+    --theme-icon-error-color: light-dark(#b83a2e, #fe7a6a) !important;
+    --theme-icon-warning-color: light-dark(#8a7520, #c8b362) !important;
+
+    /* Accent hues, each to its Cyclotron namesake */
+    --theme-highlight-red: light-dark(#b83a2e, #fe7a6a) !important;
+    --theme-highlight-orange: light-dark(#b84820, #fd8760) !important;
+    --theme-highlight-lightorange: light-dark(#a07828, #e0b669) !important;
+    --theme-highlight-yellow: light-dark(#eee8d2, #25200f) !important;
+    --theme-highlight-green: light-dark(#3a7a4a, #77b884) !important;
+    --theme-highlight-blue: light-dark(#3a6a90, #75a6cf) !important;
+    --theme-highlight-bluegrey: light-dark(#188580, #64c3bd) !important;
+    --theme-highlight-purple: light-dark(#6a558a, #a690c9) !important;
+    --theme-highlight-pink: light-dark(#a85878, #eb94b5) !important;
+    --theme-highlight-gray: light-dark(#cbc8bc, #3a382e) !important;
+
+    /* Console messages and flashes: the diagnostic tints */
+    --theme-error-background: light-dark(#fbe1dc, #2d1b18) !important;
+    --theme-error-border: light-dark(#ffd6cf, #3a1c18) !important;
+    --theme-error-color: light-dark(#b83a2e, #fe7a6a) !important;
+    --theme-warning-background: light-dark(#eee8d2, #25200f) !important;
+    --theme-warning-border: light-dark(#d4d1c7, #323028) !important;
+    --theme-warning-color: light-dark(#8a7520, #c8b362) !important;
+    --theme-contrast-background: light-dark(#eee8d2, #25200f) !important;
+    --theme-contrast-background-alpha: light-dark(rgb(200 179 98 / 0.25), rgb(200 179 98 / 0.15)) !important;
+    --theme-contrast-color: light-dark(#2a2920, #cfcec3) !important;
+    --theme-contrast-border: light-dark(#8a7520, #c8b362) !important;
+  }
+
+  /* Code, as Neovim draws it: keywords orange, strings green, numbers and
+   * constants amber, functions and definitions teal, types yellow,
+   * properties blue, punctuation dim. */
+  :root:not([forced-colors-active]) {
+    :is(.cm-editor, .cm-highlighted) .tok-keyword,
+    .cm-s-mozilla .cm-keyword {
+      color: light-dark(#b84820, #fd8760) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) .tok-string,
+    .cm-s-mozilla :is(.cm-string, .cm-string-2),
+    .variable-or-property .token-string {
+      color: light-dark(#3a7a4a, #77b884) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-number, .tok-atom, .tok-bool, .tok-literal),
+    .cm-s-mozilla :is(.cm-number, .cm-atom),
+    .variable-or-property :is(.token-number, .token-boolean) {
+      color: light-dark(#a07828, #e0b669) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-variableName.tok-definition, .tok-propertyName:has(+ .tok-operator)),
+    .cm-s-mozilla .cm-def {
+      color: light-dark(#188580, #64c3bd) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-variableName, .tok-variableName2),
+    .cm-s-mozilla :is(.cm-variable, .cm-variable-2) {
+      color: light-dark(#2a2920, #cfcec3) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-typeName, .tok-className),
+    .cm-s-mozilla .cm-variable-3 {
+      color: light-dark(#8a7520, #c8b362) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) .tok-propertyName,
+    .cm-s-mozilla .cm-property {
+      color: light-dark(#3a6a90, #75a6cf) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-punctuation, .tok-operator) {
+      color: light-dark(#4a4538, #c4beaf) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) :is(.tok-comment, .tok-meta),
+    .cm-s-mozilla :is(.cm-comment, .cm-meta) {
+      color: light-dark(#8a8478, #7c766a) !important;
+    }
+    :is(.cm-editor, .cm-highlighted) .tok-invalid {
+      color: light-dark(#b83a2e, #fe7a6a) !important;
+    }
+
+    /* The current line number takes the accent, as in Neovim */
+    .cm-editor .cm-activeLineGutter {
+      color: light-dark(#b84820, #fd8760) !important;
+    }
+  }
+}
