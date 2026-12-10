@@ -1,0 +1,175 @@
+*tektite.txt*  An Obsidian-vault workspace for Neovim
+
+==============================================================================
+CONTENTS                                                    *tektite*
+
+  1. Commands ............................ |tektite-commands|
+  2. Layout .............................. |tektite-layout|
+  3. Notes ............................... |tektite-notes|
+  4. Graph ............................... |tektite-graph|
+  5. Actions ............................. |tektite-actions|
+  6. Configuration ....................... |tektite-config|
+  7. Highlights .......................... |tektite-highlights|
+
+==============================================================================
+1. COMMANDS                                                 *tektite-commands*
+
+*:Tektite* [vault | note | name]
+    Open the workspace. With no argument: the vault containing the cwd
+    (a folder with .obsidian/), else the vault Obsidian last had open,
+    else the cwd. A note path opens that note in the vault containing it.
+
+:Tektite note {name}      Open a note by name, creating it if missing.
+:Tektite search [text]    Search the contents of every note.
+:Tektite daily [offset]   Daily note (today, or offset days away).
+:Tektite graph            Graph of the whole vault.
+:Tektite local-graph      Graph of the current note and its neighbours.
+:Tektite palette          Command palette.
+:Tektite rename [name]    Rename the current note, updating links.
+:Tektite vaults           Pick one of the vaults Obsidian knows.
+:Tektite uri {uri}        Handle an obsidian:// URI (open, new, search,
+                          daily). Editing an obsidian:// "file" does this
+                          too: `nvim 'obsidian://open?vault=Notes&file=Idea'`
+:Tektite {action}         Run any action from |tektite-actions|.
+
+==============================================================================
+2. LAYOUT                                                   *tektite-layout*
+
+Each vault opens in its own tab page: the explorer on the left, notes in the
+middle and the side panel on the right. The winbar of the note window lists
+the vault's open notes as tabs (click to switch, middle-click to close), and
+shows the mode, word count and backlink count on the right.
+
+Explorer keys: <CR>/o/l open or toggle, h collapse, <Space> fold, H/L
+collapse/expand all, / live filter (<Esc> clears), s cycle sort, a/A new
+note/folder, r rename, d delete, y/Y copy path/wikilink, O open with the
+system app, <C-v>/<C-x>/<C-t> open in vsplit/split/tab, q close.
+
+Side panel keys: <CR>/o jump or open (or expand a tag), </> cycle views,
+1-4 pick a view, q close.
+
+<Tab>/<S-Tab> in a sidebar moves between explorer, note and panel.
+Sidebar windows use 'winfixbuf', so files always open in the note window.
+
+==============================================================================
+3. NOTES                                                    *tektite-notes*
+
+Reading mode renders the note: links show their alias or name, unresolved
+links are dimmed, headings are marked with § for each # (## shows as §§,
+see "render.heading"), links to files get a mini.icons glyph, task
+checkboxes get an icon per state (see "render.tasks"), bullets •, callouts get an icon and colour, $math$ is typeset as
+Unicode and --- becomes a rule. The buffer is
+read-only; i, a, I, A, o and O switch to editing first. <C-e> toggles.
+In editing mode the cursor line shows its raw Markdown.
+
+<CR>/gf follows the wikilink, Markdown link, footnote, #tag or URL under
+the cursor. A link to a missing note creates it (see "new_note_location").
+A footnote reference [^1] jumps to its definition and a definition back to
+the first reference. K shows the footnote under the cursor in a float
+(also inline footnotes ^[text]); elsewhere K does what it normally does.
+Typing [[ offers note names, aliases and files; [[Note# offers headings.
+
+Insert mode: <CR> continues lists, tasks, numbered lists and quotes (and
+ends the list on an empty item); <Tab>/<S-Tab> nest a list item.
+Visual mode: <C-b> bold, <C-i> italic, <C-k> wrap as [text]().
+
+Date and time: <leader>id / <leader>it insert the current date / time after
+the cursor; <C-g>d / <C-g>t type them in Insert mode ("keys.insert"). The
+formats are moment.js tokens from "editing.date_format" / "time_format",
+else dateFormat / timeFormat in .obsidian/templates.json, else YYYY-MM-DD
+and HH:mm.
+
+Task states: [ ] open, [x] done, [/] in progress, [-] cancelled,
+[>] forwarded, [<] scheduled, [!] important, [?] question, [*] star; any
+other character counts as done. Done and cancelled text is struck through
+(TektiteTaskDoneText). "render.tasks" = 'auto' uses Nerd Font glyphs when
+mini.icons is set up (not its 'ascii' style), else Unicode; 'nerd' or
+'unicode' choose one; a table overrides single states, e.g. >lua
+    render = { tasks = { x = { '✔', 'DiagnosticOk', true } } }
+<
+Comments: %%text%%, inline or across lines, are dimmed (TektiteComment)
+while editing and hidden in reading mode, where a line that holds nothing
+but a comment is hidden entirely. Links and tags inside a comment are not
+decorated. "render.comments" = false turns this off.
+
+Highlights: ==text== is coloured (TektiteHighlight) with the markers
+hidden; the markers must touch the text. "render.highlights".
+
+Footnotes: in reading mode a reference or definition shows its label as a
+superscript ([^1] as ¹, [^note] as ⁿᵒᵗᵉ, else [label]); while editing it is
+coloured (TektiteFootnote). "render.footnotes".
+
+Mermaid: a ```mermaid block is labelled "◇ Mermaid diagram" in reading
+mode, with a bar down its side and the closing fence blanked. The fence's
+line stays, so an image plugin can draw the diagram below it. Its source is
+coloured TektiteMermaidCode unless Treesitter has a mermaid parser.
+tektite does not draw the diagram. "render.mermaid".
+
+:bd (also :bw, :bun, with or without ! and a buffer) on a note in a
+tektite tab works like closing its tab: the window stays and shows the
+neighbouring tab, so the layout does not change. <leader>X reopens it.
+
+Notes are saved when you leave them or Neovim loses focus ("auto_save").
+
+==============================================================================
+4. GRAPH                                                    *tektite-graph*
+
+hjkl pan, + - (or the mouse wheel) zoom, f fit, <Tab>/<S-Tab> step through
+nodes, arrows pick the nearest node in that direction, c centre on it,
+<CR> or double-click opens it. L labels, u unresolved links, t tags,
+r rebuild the layout, g switch between global and local graph, [ ] local
+graph depth, q back to the note.
+
+==============================================================================
+5. ACTIONS                                                  *tektite-actions*
+
+Bind any of these in "keys", run them with :Tektite {action} or from the
+palette:
+
+open_switcher open_search find_in_note open_palette new_note daily_note
+save toggle_mode follow_link close_tab reopen_closed_tab next_tab
+previous_tab rename_note delete_note open_theme_picker cycle_side_panel
+show_outline show_backlinks show_tags show_links focus_explorer focus_panel
+toggle_left_sidebar toggle_right_sidebar toggle_focus_mode open_graph
+open_local_graph refresh back forward toggle_task preview_footnote insert_link
+open_in_obsidian copy_uri toggle_hints open_vaults help
+
+==============================================================================
+6. CONFIGURATION                                            *tektite-config*
+
+See the README for the full table of defaults. >lua
+    require('tektite').setup({
+      default_mode = 'editing',
+      keys = { preset = 'emeraldian', global = { ['<leader>t'] = false } },
+    })
+<
+Icons: with "icons" = 'auto' (the default), file and folder icons from
+mini.icons appear in the explorer, pickers, side panel and tabs once
+`require('mini.icons').setup()` has run. true also warns when it has not;
+false turns them off.
+
+Palette: "palette.picker" = 'auto' (the default) opens the command palette
+in mini.pick when `require('mini.pick').setup()` has run, else in tektite's
+own picker. 'mini' or 'builtin' choose one.
+
+Headings: "render.heading" is the one-cell symbol drawn for each # ('§').
+A list gives one symbol per level, e.g. { '§', '¶', '·' }; false hides the
+marker. "render.link_icons" = false drops the glyphs before links.
+
+State (expanded folders, sort order, panel view, last note) is kept in
+stdpath('state')/tektite/state.json, or $TEKTITE_STATE_FILE.
+
+==============================================================================
+7. HIGHLIGHTS                                               *tektite-highlights*
+
+All groups link to standard groups, so the active colorscheme is the theme.
+Override any of them: TektiteLink, TektiteLinkUnresolved, TektiteTag,
+TektiteFolder, TektiteCurrent, TektiteCallout{Note,Tip,Ok,Warn,Error,Quote},
+TektiteTaskOpen, TektiteTaskDone, TektiteTaskDoneText, TektiteTaskProgress,
+TektiteTaskCancelled, TektiteTaskForward, TektiteTaskImportant,
+TektiteTaskQuestion, TektiteTaskStar, TektiteMath, TektiteH1-6, TektiteTab,
+TektiteTabActive, TektitePickerMatch, TektiteGraphNode,
+TektiteGraphUnresolved, TektiteGraphTag, TektiteGraphEdge,
+TektiteGraphSelected, ...
+
+ vim:tw=78:ts=8:ft=help:norl:

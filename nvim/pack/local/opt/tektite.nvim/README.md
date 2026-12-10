@@ -1,0 +1,146 @@
+# tektite.nvim
+
+An Obsidian-vault workspace for Neovim. It works on a plain folder of
+Markdown files. Nothing is imported, there is no database, and nothing is
+written into the vault except the notes you edit. Obsidian can stay open on
+the same folder, because a file watcher keeps the index up to date.
+
+tektite gives Neovim the features of the
+[Emeraldian](https://emeraldian-tui.github.io/) terminal UI. It does not
+copy Emeraldian's own editor; Neovim does the editing:
+
+| Emeraldian | tektite |
+| --- | --- |
+| File explorer: sort, filter, fold | Left sidebar. `s` sort, `/` live filter, `Space` fold, `H`/`L` collapse or expand all |
+| Note tabs | Winbar tabs of the vault buffers you have open. Click a tab, middle-click to close, `[b` `]b` to step. `:bd` closes a tab without changing the window layout |
+| Side panel: Outline, Backlinks, Tags | Right sidebar with Outline, Backlinks (with context lines), Tags and Links. `<` `>` cycle the views |
+| Reading and editing modes | `<C-e>` toggles. Reading mode renders the note and is read-only. `i`/`a`/`o` start editing |
+| Wikilinks, aliases, `#heading`, `^block` | `<CR>`/`gf` follow a link. A missing note is created. Unresolved links are dimmed |
+| `[[` completion | Note names, aliases and attachments. After `#`, the headings of that note |
+| Rename rewrites links | `<leader>R`, or `r` in the explorer, also for folders. Wikilinks and Markdown links are rewritten |
+| Quick switcher, find in note, vault search | `<leader>ff`, `<leader>/` (press `<C-f>` there to search the vault), `<leader>fg` (ripgrep) |
+| Command palette | `<leader>p`, which lists every action and its keys. Uses mini.pick when it is set up |
+| Insert date / time | `<leader>id` / `<leader>it`, or `<C-g>d` / `<C-g>t` in Insert mode. Formats from `.obsidian/templates.json`, else `YYYY-MM-DD` / `HH:mm` |
+| Daily note | `<leader>d`. Folder, format and template come from `.obsidian/daily-notes.json` |
+| Graph and local graph | `<leader>g` / `<leader>G`. Force-directed layout drawn in braille, with mouse support |
+| Focus mode | `<F8>` hides the sidebars, tabs and statusline |
+| Comments, highlights, footnotes, Mermaid | `%%comments%%` hidden in reading mode and dimmed while editing; `==highlights==` coloured; footnotes as superscripts, `<CR>` jumps between a reference and its definition, `K` previews one; a label for ` ```mermaid ` blocks (the diagram is not drawn) |
+| Headings, callouts, tasks, math | `§` heading markers (`##` shows as `§§`), mini.icons glyphs before links, callout icons and colours, task checkboxes with an icon per state (`[ ]` `[x]` `[/]` `[-]` `[>]` `[<]` `[!]` `[?]` `[*]`; Nerd Font glyphs with mini.icons, done and cancelled struck through), `$…$` typeset as Unicode in reading mode |
+| Themes | Your colorschemes. `<leader>t` shows a live-preview picker. Every highlight group links to standard groups |
+| `obsidian://` URIs, open in Obsidian | `nvim 'obsidian://open?vault=Notes&file=Idea'`, `<leader>O` opens the note in Obsidian |
+| Vim mode, `:w`, `:q` … | Neovim |
+
+tektite does not include Emeraldian's LLM assistant, its inline image,
+Mermaid diagram and Excalidraw rendering, or its ex-command emulation, since Neovim
+has its own.
+
+## Requirements
+
+- Neovim 0.11 or later. The tests run on 0.12.
+- Optional: `rg` (ripgrep) for vault search. Without it, a slower Lua search
+  is used.
+- Optional: [mini.icons](https://github.com/nvim-mini/mini.icons) for file and
+  folder icons in the explorer, pickers, side panel and tabs. They appear on
+  their own once `require('mini.icons').setup()` has run.
+
+## Install
+
+With `vim.pack`:
+
+```lua
+vim.pack.add({ 'https://github.com/<you>/tektite.nvim' })
+require('tektite').setup()
+```
+
+To try it from a local checkout:
+
+```lua
+vim.opt.rtp:prepend('~/Developer/tektite.nvim')
+require('tektite').setup()
+```
+
+`setup()` is optional. `:Tektite` works without it and uses the defaults.
+
+## Use
+
+```vim
+:Tektite                 " vault containing the cwd, else Obsidian's last vault
+:Tektite ~/Notes         " a vault folder
+:Tektite ~/Notes/Plan.md " a note, opened in the vault that contains it
+:Tektite Notes           " a vault by the name Obsidian knows it by
+:Tektite note Project Ideas
+:Tektite search quarterly
+:Tektite daily           " today; :Tektite daily -1 for yesterday
+:Tektite graph | :Tektite local-graph
+:Tektite vaults          " pick from Obsidian's vault list
+:Tektite <action>        " any palette action, e.g. :Tektite toggle_focus_mode
+```
+
+From the shell: `nvim +'Tektite ~/Notes'` or
+`nvim 'obsidian://open?vault=Notes&file=Ideas'`.
+
+Each vault opens in its own tab page, with its own working directory
+(`:tcd`). `<leader>?` (or `?` in a sidebar or the graph) lists the keys for
+where you are.
+
+## Configuration
+
+These are the defaults. Pass only what you want to change:
+
+```lua
+require('tektite').setup({
+  vault = nil,              -- fallback vault path
+  default_mode = 'reading', -- or 'editing'
+  auto_save = true,         -- save notes on BufLeave / FocusLost
+  wrap = true,
+  hints = true,             -- key hints in the sidebar statuslines
+  icons = 'auto',           -- mini.icons file/folder icons when it is set up; true | false
+  explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true },
+  panel = { enabled = true, width = 40, views = { 'outline', 'backlinks', 'tags', 'links' }, default = 'outline' },
+  daily = { folder = nil, format = nil, template = nil },  -- nil: read .obsidian/daily-notes.json
+  new_note_location = nil,  -- nil: .obsidian/app.json newFileLocation; or 'root' | 'current' | 'folder/path'
+  trash = nil,              -- nil: .obsidian/app.json trashOption; or 'system' | 'local' | 'none'
+  palette = { picker = 'auto' },  -- 'auto': mini.pick when set up; 'mini' | 'builtin'
+  render = {
+    enabled = true, math = true, rule = true,
+    heading = '§',          -- drawn for each #; or one symbol per level { '§', '¶', ... }; false hides it
+    link_icons = true,      -- mini.icons glyph before links (needs icons)
+    tasks = 'auto',         -- checkbox icons: 'auto' | 'nerd' | 'unicode' | { [box] = { symbol, hl, strike } }
+    comments = true,        -- %%comments%% hidden in reading mode, dimmed while editing
+    highlights = true,      -- ==highlights==
+    footnotes = true,       -- [^1] as a superscript in reading mode
+    mermaid = true,         -- label and colour ```mermaid blocks
+  },
+  graph = { labels = true, unresolved = true, tags = false, local_depth = 1, budget = 12 },
+  keys = {
+    preset = 'leader',      -- 'emeraldian' also binds <C-p>, <C-t>, <C-n>, <C-s>, <C-g>, <C-k>, <C-f>, ...
+    global = { ['<leader>ff'] = 'open_switcher', --[[ ... ]] },
+    note = { ['<CR>'] = 'follow_link', --[[ ... ]] },
+    insert = { ['<C-g>d'] = 'insert_date', ['<C-g>t'] = 'insert_time' },  -- Insert mode in notes
+  },
+  editing = {
+    list_continuation = true, list_indent = true, link_completion = true, visual_format = true,
+    date_format = nil, time_format = nil,  -- nil: .obsidian/templates.json, else YYYY-MM-DD / HH:mm
+  },
+})
+```
+
+To drop a binding, set it to `false`, for example
+`keys = { global = { ['<leader>t'] = false } }`. To see every action name,
+run `:Tektite <Tab>` or open the palette.
+
+For your statusline, `require('tektite').status()` returns text like
+`READING · 312 words · 4 backlinks`.
+
+## Living alongside obsidian.nvim
+
+tektite only attaches to notes opened inside a tektite tab page, and its
+mappings are buffer-local. If obsidian.nvim manages the same vault, both
+draw checkboxes and link concealment. To avoid that, set
+`render = { enabled = false }` in tektite, or turn off obsidian.nvim's `ui`.
+
+## Tests
+
+```sh
+nvim --headless -u NONE -i NONE -l tests/run.lua
+```
