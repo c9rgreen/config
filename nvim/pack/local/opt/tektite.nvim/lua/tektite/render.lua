@@ -252,7 +252,9 @@ local function render_drawing(buf, lines)
          mark(buf, row, 0, { conceal_lines = '' })
       end
    end
-   -- Keep the cursor on the one line left to see.
+   -- Keep the cursor on the one line left to see; the CursorMoved autocmd in
+   -- M.attach puts it back after a click or motion lands on a hidden line.
+   vim.b[buf].tektite_drawing_row = anchor
    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
       if vim.api.nvim_win_get_cursor(win)[1] ~= anchor + 1 then
          pcall(vim.api.nvim_win_set_cursor, win, { anchor + 1, 0 })
@@ -354,6 +356,7 @@ function M.refresh(buf)
       return
    end
    vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+   vim.b[buf].tektite_drawing_row = nil
    if not config.options.render.enabled then
       return
    end
@@ -452,6 +455,18 @@ function M.attach(buf, vault)
       group = group,
       buffer = buf,
       callback = refresh,
+   })
+   -- A drawing in reading mode shows one line: a click below the preview
+   -- would put the cursor on a hidden line and scroll the preview away.
+   vim.api.nvim_create_autocmd('CursorMoved', {
+      group = group,
+      buffer = buf,
+      callback = function()
+         local row = vim.b[buf].tektite_drawing_row
+         if row and vim.api.nvim_win_get_cursor(0)[1] ~= row + 1 then
+            pcall(vim.api.nvim_win_set_cursor, 0, { row + 1, 0 })
+         end
+      end,
    })
    vim.api.nvim_create_autocmd('User', {
       group = group,

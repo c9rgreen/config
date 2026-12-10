@@ -885,11 +885,21 @@ test('render: drawing file in reading mode', function()
    local hidden, anchor = marks()
    eq(anchor, 6)
    eq(hidden, #lines - 1)
+   -- A motion onto a hidden line puts the cursor back on the anchor, so the
+   -- preview doesn't scroll away.
+   render.attach(buf, v)
+   vim.api.nvim_set_current_buf(buf)
+   vim.api.nvim_win_set_cursor(0, { #lines, 0 })
+   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = buf })
+   eq(vim.api.nvim_win_get_cursor(0)[1], 7)
    vim.b[buf].tektite_mode = 'editing'
    render.refresh(buf)
    hidden, anchor = marks()
    eq(anchor, nil)
    eq(hidden, 0)
+   vim.api.nvim_win_set_cursor(0, { #lines, 0 })
+   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = buf })
+   eq(vim.api.nvim_win_get_cursor(0)[1], #lines)
    vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
