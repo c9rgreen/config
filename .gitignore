@@ -125,3 +125,6 @@ nvim/lua/plugins/loopback.lua
 
 # Tool state (web-ext update checks), not config
 configstore
+
+# Neovim: help tags for nvim/doc, built at startup by plugin/cmdkeys.lua
+nvim/doc/tags

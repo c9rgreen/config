@@ -1,0 +1,112 @@
+*cmdkeys.txt*  macOS-style Command-key mappings
+
+==============================================================================
+CONTENTS                                                    *cmdkeys*
+
+  1. Introduction ........................ |cmdkeys-intro|
+  2. Mappings ............................ |cmdkeys-mappings|
+  3. Details ............................. |cmdkeys-details|
+  4. Requirements ........................ |cmdkeys-requirements|
+  5. Unbound keys ........................ |cmdkeys-unbound|
+
+==============================================================================
+1. INTRODUCTION                                             *cmdkeys-intro*
+
+cmdkeys maps the Command-key shortcuts that macOS apps use, but only on keys
+that Ghostty, Rex, and macOS leave unbound. It never overrides a terminal or
+system shortcut, so common keys such as ⌘C, ⌘V, ⌘Z, ⌘F, ⌘W, and ⌘P stay with
+the terminal.
+
+Neovim receives Command as the D modifier (|<D-|). A shifted key is written
+with an uppercase letter: <D-S-o> and <D-O> are the same key.
+
+The code is in lua/cmdkeys/init.lua and is loaded by plugin/cmdkeys.lua.
+
+==============================================================================
+2. MAPPINGS                                                 *cmdkeys-mappings*
+
+Modes: n = Normal, i = Insert, x = Visual.
+
+File                                                        *cmdkeys-file*
+Key      Neovim     Modes   Action ~
+⌘S       <D-s>      n i x   Save the buffer if it changed (|:update|).
+⌘⌥S      <D-M-s>    n i x   Save all changed buffers (|:wall|).
+⌘O       <D-o>      n       Open a file with the file picker.
+⌘⇧O      <D-O>      n       Go to a symbol in the document (LSP).
+
+Edit                                                        *cmdkeys-edit*
+Key      Neovim     Modes   Action ~
+⌘X       <D-x>      x       Cut the selection to the clipboard ("+).
+⌘⇧K      <D-K>      n i x   Delete the line, or the selected lines.
+⌘⇧L      <D-L>      n x     Highlight all occurrences. |cmdkeys-occurrences|
+⌘⇧H      <D-H>      n       Replace in files. |cmdkeys-replace|
+
+Navigate                                                    *cmdkeys-navigate*
+Key      Neovim     Modes   Action ~
+⌘L       <D-l>      n       Go to a line number, entered at a prompt.
+⌘I       <D-i>      n       Show LSP hover info (|vim.lsp.buf.hover()|).
+⌘⇧M      <D-M>      n       List diagnostics.
+
+View                                                        *cmdkeys-view*
+Key      Neovim     Modes   Action ~
+⌘B       <D-b>      n       Toggle the file explorer. |cmdkeys-explorer|
+⌘⇧E      <D-E>      n       Open the explorer picker.
+⌘\       <D-\>      n       Split the window to the right (|:vsplit|).
+
+Insert mode line motions                                    *cmdkeys-insert*
+Key      Neovim     Modes   Action ~
+⌘←       <C-a>      i       Go to the first non-blank character of the line.
+⌘→       <C-e>      i       Go to the end of the line.
+⌘⌫       <C-u>      i       Delete to the start of the line (built in).
+
+==============================================================================
+3. DETAILS                                                  *cmdkeys-details*
+
+Highlight all occurrences                                *cmdkeys-occurrences*
+    Sets the search pattern to the word under the cursor, or to the visual
+    selection, and turns on 'hlsearch'. The cursor does not move. The word
+    matches as a whole word; the selection matches as literal text. Use |n|
+    and |N| to move between matches, or |gn| to change them one at a time:
+    "cgn", type the new text, then |.| for each next match.
+
+Replace in files                                            *cmdkeys-replace*
+    Asks for the text to find (the word under the cursor by default) and
+    the text to put in its place. Both are literal and case-sensitive:
+    characters such as ".", "&", "/", and "\" have no special meaning.
+    ripgrep finds the files and fills the |quickfix| list. Then each file
+    is substituted with confirmation (|:s_c|) and saved. Answer "a" to
+    replace every match in the current file, "q" to skip the rest of the
+    file, or press <C-c> to stop.
+
+File explorer                                               *cmdkeys-explorer*
+    ⌘B opens mini.files at the current file and closes it when it is open.
+    ⌘⇧E opens the explorer picker from mini.extra.
+
+Insert mode line motions
+    Ghostty and Rex send Ctrl-A, Ctrl-E, and Ctrl-U for ⌘←, ⌘→, and ⌘⌫.
+    cmdkeys maps the first two in Insert mode, which replaces the built-in
+    |i_CTRL-A| (insert the last inserted text) and |i_CTRL-E| (insert the
+    character below the cursor). |i_CTRL-U| already does what ⌘⌫ does.
+
+==============================================================================
+4. REQUIREMENTS                                         *cmdkeys-requirements*
+
+- The terminal must pass Command through with the kitty keyboard protocol.
+  To check a key, press <C-v> in Insert mode and then the key: ⌘S should
+  insert <D-s>.
+- ⌘⌥S needs Option to act as Alt. Otherwise Option-S types "ß".
+- The pickers and the explorer use mini.pick, mini.extra, and mini.files.
+  Without them, the keys fall back to built-in features: |:find|,
+  |vim.lsp.buf.document_symbol()|, |vim.diagnostic.setqflist()|, and
+  |:Explore|.
+- Replace in files needs ripgrep (rg).
+
+==============================================================================
+5. UNBOUND KEYS                                             *cmdkeys-unbound*
+
+These Command keys are also unbound in Ghostty, Rex, and macOS, and cmdkeys
+does not map them. They are free for other mappings:
+
+    <D-u>  <D-;>  <D-'>  <D-A>  <D-B>  <D-I>  <D-R>  <D-X>  <D-Y>
+
+ vim:tw=78:ts=8:ft=help:norl:
