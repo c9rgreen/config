@@ -372,7 +372,7 @@ local function set_filter(buf)
 end
 
 -- Leave a report: back to the buffer it replaced in this window, or close
--- the window when the report opened in a split of its own.
+-- the window (or tab page) when the report opened in one of its own.
 local function close(buf)
    local win = vim.api.nvim_get_current_win()
    local s = M.state[buf]
@@ -384,7 +384,7 @@ local function close(buf)
       else
          vim.cmd('keepalt enew')
       end
-   elseif #vim.api.nvim_tabpage_list_wins(0) > 1 then
+   elseif #vim.api.nvim_tabpage_list_wins(0) > 1 or #vim.api.nvim_list_tabpages() > 1 then
       vim.cmd.close()
    else
       vim.api.nvim_buf_delete(buf, { force = true })
@@ -607,11 +607,14 @@ local function start(buf)
 end
 
 -- Open a report in the current window (or a split, given `mods`), or go to
--- the window already showing it.
+-- the window already showing it: in this tab page, or in any, given `:tab`.
 function M.open(report, filter, mods)
    local buf = find(report, filter)
    if buf then
       local win = vim.fn.bufwinid(buf)
+      if win == -1 and mods and (mods.tab or -1) >= 0 then
+         win = vim.fn.win_findbuf(buf)[1] or -1
+      end
       if win ~= -1 then
          vim.api.nvim_set_current_win(win)
       else

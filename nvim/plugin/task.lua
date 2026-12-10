@@ -32,7 +32,9 @@ vim.api.nvim_create_autocmd('ColorScheme', {
 
 require('task').auto_sync()
 
-vim.keymap.set('n', '<leader>t', function() require('task').command('', {}) end, { desc = 'Task report' })
+vim.keymap.set('n', '<leader>t', function()
+   require('task').command('', { tab = vim.fn.tabpagenr() })
+end, { desc = 'Task report in a new tab' })
 vim.keymap.set('n', '<leader>j', function()
    local task = require('task')
    require('task.view').panel(task.config.report, '', task.config.panel_height)

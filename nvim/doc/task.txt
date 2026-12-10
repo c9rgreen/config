@@ -88,7 +88,8 @@ Requirements:
 These are set in plugin/task.lua.
 
 Key          Action ~
-<leader>t    Open the default report (|:Task| with no arguments).
+<leader>t    Open the default report in a new tab page (|:tab| |:Task|), or
+             go to the one already open.
 <leader>j    Open or close the task panel: the default report across the
              bottom of the tab page, |task-config-panel_height| rows high.
              It works like |:copen| and |:cclose|, and it keeps its height
