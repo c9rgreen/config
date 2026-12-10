@@ -122,3 +122,6 @@ firefox/user-local.js
 
 # Neovim plugin for this machine only
 nvim/lua/plugins/loopback.lua
+
+# Tool state (web-ext update checks), not config
+configstore
