@@ -1,0 +1,431 @@
+*task.txt*  Taskwarrior reports, a detail float, a picker and printing
+
+==============================================================================
+CONTENTS                                                        *task*
+
+  1. Introduction ............................ |task-intro|
+  2. Commands ................................ |task-commands|
+  3. Global mappings ......................... |task-global-mappings|
+  4. Report buffers .......................... |task-report|
+  5. Report keys ............................. |task-report-keys|
+  6. Due dates ............................... |task-due|
+  7. Prompts ................................. |task-prompts|
+  8. Detail float ............................ |task-detail|
+  9. Picker .................................. |task-picker|
+ 10. Printing ................................ |task-print|
+ 11. Syncing and refreshing .................. |task-sync|
+ 12. Configuration ........................... |task-config|
+ 13. Highlights .............................. |task-highlights|
+ 14. Lua API ................................. |task-api|
+ 15. Files ................................... |task-files|
+
+==============================================================================
+1. INTRODUCTION                                                 *task-intro*
+
+task shows Taskwarrior reports in Neovim and changes tasks from them.
+Taskwarrior is the only store: every view is read from `task export`, and
+every change is a `task` command. The shell and Neovim therefore always
+agree.
+
+Commands run without a shell and with fixed overrides (no color, no
+verbosity, no confirmations, `rc.bulk=0`), so the plugin output stays stable
+whatever your taskrc says. The plugin asks its own questions before it
+deletes a task. It addresses tasks by UUID, because Taskwarrior renumbers IDs.
+
+The taskrc is the one that the fish `task` wrapper uses:
+~/.config/task/taskrc.dark or taskrc.light, picked by 'background'.
+$TASKRC, when it is set, takes precedence. See |task-config|.
+
+Requirements:
+- Taskwarrior 3 on $PATH.
+- mini.pick, for the picker (|task-picker|) and the fuzzy project
+  choice. Without it, project choice uses |vim.ui.select()|.
+- typst on $PATH, for printing (|task-print|).
+
+==============================================================================
+2. COMMANDS                                                    *task-commands*
+
+                                                                *:Task*
+:Task [report] [filter]
+        Open a report buffer (|task-report|). [report] is any Taskwarrior
+        report name, "next" by default (|task-config-report|). The rest of
+        the line is a Taskwarrior filter:
+>
+            :Task
+            :Task list +work
+            :Task all project:home status:pending
+<
+        If a buffer already shows the same report and filter, Neovim goes to
+        its window or shows it again. The report replaces the current
+        buffer, and |task-report-q| brings that buffer back. A modifier opens
+        it in a split instead:
+>
+            :vertical Task
+            :botright Task waiting
+            :tab Task
+<
+        Tab completes report names, attribute names, projects, tags,
+        priorities, recurrences and dates.
+
+                                                                *:Task-add*
+:Task add {input}
+        Add a task, as `task add {input}` does, and report it:
+>
+            :Task add Call Bob due:fri +phone pri:H
+<
+:Task add
+        Without {input}, prompt for the task (|task-prompts|).
+
+                                                                *:Task-print*
+:Task print [report] [filter]
+                                                                *:TaskPrint*
+:TaskPrint [report] [filter]
+        Typeset the report as a PDF (|task-print|).
+
+==============================================================================
+3. GLOBAL MAPPINGS                                      *task-global-mappings*
+
+These are set in plugin/task.lua.
+
+Key          Action ~
+<leader>t    Open the default report (|:Task| with no arguments).
+<leader>j    Open or close the task panel: the default report across the
+             bottom of the tab page, |task-config-panel_height| rows high.
+             It works like |:copen| and |:cclose|, and it keeps its height
+             when other windows open, close or are equalized.
+<leader>T    Open the task picker (|task-picker|).
+<leader>P    Print the default report (|task-print|).
+
+==============================================================================
+4. REPORT BUFFERS                                               *task-report*
+
+A report buffer shows one report, narrowed by an optional filter. Its name is
+"task://{report} {filter}" and its 'filetype' is "taskreport".
+
+The tasks keep the report's own sort order and are grouped by project. Each
+group is a fold under a project line that shows the number of tasks. Groups
+are listed in the order of their first task, so the most urgent project comes
+first. Tasks with no project are under "(no project)".
+
+A task line holds:
+- A density cell for urgency: █ 15 or more, ▓ 10 or more, ▒ 5 or more, ░
+  above zero, blank otherwise.
+- The description, and then its tags. Started tasks are highlighted.
+- At the right edge: the priority, the time until the due date (3h, 2d, -1w,
+  where a negative time is in the past) and the urgency value. Overdue dates
+  and dates due within two days are highlighted (|task-highlights|).
+
+When the report refreshes, each window keeps its cursor on the same task and
+keeps its closed folds closed. After a change, the cursor goes to the task
+that changed (a new task, for example).
+
+==============================================================================
+5. REPORT KEYS                                              *task-report-keys*
+
+Keys act on the task under the cursor. Keys marked • also act on every task
+in a Visual selection. Press ? in a report to show this list in a float.
+
+Key        Action ~
+<CR>       Show the task in the detail float (|task-detail|). On a project
+           line, open or close its fold.
+n          New task in the project under the cursor. Type only the
+           description. Attributes and tags are allowed, and a project:
+           that you type takes precedence.
+a          Add a task. The prompt starts with "project:{project} ".
+d        • Mark done.
+s        • Start the task, or stop it if it is started. With Taskwarrior's
+           on-modify Timewarrior hook, this also starts and stops tracking.
+D        • Set or clear the due date with a prompt (|task-prompts|).
+w{x}     • Set the due date in one key (|task-due|).
+> <      • Move the due date one day later or earlier (|task-due|).
+P        • Set the project (|task-prompts|).
+t        • Add tags, or remove them with -tag (|task-prompts|).
+m        • Modify (|task-prompts|).
+e          Edit the task in $EDITOR with `task edit`, in a floating
+           terminal. The float closes when the editor quits. If Taskwarrior
+           fails, the float stays open to show the error, and q closes it.
+A        • Annotate.
++        • Raise the priority one step: none, L, M, H.
+-        • Lower the priority one step.
+x        • Delete, after you confirm.
+u          Undo the last change (`task undo`).
+gx         Open the first link in the task's annotations, with
+           |vim.ui.open()|.
+/          Change the filter. The buffer name changes to match.
+r          Refresh. This also clears the cached project, tag and report
+           lists.
+S          Sync with the server (|task-sync|).
+p          Print this report, with its filter, as a PDF (|task-print|).
+q                                                       *task-report-q*
+           Close the report: go back to the buffer that the report replaced
+           in this window, or close the window if the report opened in a
+           split.
+?          Show these keys.
+
+The report uses 'foldmethod' "expr", so the usual fold commands (|za|, |zM|,
+|zR|) open and close project groups.
+
+==============================================================================
+6. DUE DATES                                                    *task-due*
+
+The w keys set the due date in one key. They work in a report, on a Visual
+selection, and in the detail float. Each date is the end of its day
+(23:59:59). Taskwarrior's "today", "tomorrow" and day names mean midnight at
+the start of the day, so a task set to "due:today" is overdue immediately.
+
+Key        Due                          Taskwarrior value ~
+wd         End of today                 eod
+wt         End of tomorrow              eod+1d
+ww         End of the work week         eoww   (Friday)
+wm         End of next Monday           monday+1d-1s
+wn         A week from today            eod+1wk
+wM         End of the month             eom
+w1 .. w9   End of the day, 1 to 9       eod+1d .. eod+9d
+           days from now
+wx         Remove the due date          (empty)
+
+On a Monday, "wm" means the Monday after today, because Taskwarrior day
+names always mean the next occurrence. On a Friday, "ww" means today.
+
+                                                        *task-due-shift*
+>          Move the due date [count] days later.
+<          Move the due date [count] days earlier.
+
+Each task keeps its own time of day, and the move is in calendar days, so a
+change to or from daylight saving time does not change the clock time. With
+a Visual selection, each task moves from its own due date. A task with no
+due date starts from the end of today, so ">" makes it due tomorrow.
+Examples: "3>" makes a task due three days later. "V}2<" makes every task
+in the paragraph due two days earlier.
+
+For any other date, press D, which opens the due-date prompt
+(|task-prompts|).
+
+==============================================================================
+7. PROMPTS                                                      *task-prompts*
+
+The prompts use |vim.ui.input()|, so they take on any input UI that you
+install. The prompt names the task, or the number of tasks in a selection.
+A prompt that would change nothing says "No changes" and runs no command.
+
+Due date (D) ~
+    With one task, the prompt starts from the task's current due date. An
+    empty answer removes the date. Any Taskwarrior date is valid
+    ("fri", "eom", "2027-01-15T09:00"). Tab completes the named dates.
+
+Tags (t) ~
+    Bare words and +words add tags. -words remove tags. "work urgent" and
+    "+work +urgent" do the same thing. With one task, the prompt shows its
+    current tags. Tab completes the tags in use.
+
+Project (P) ~
+    Choose from the projects in use, matched with mini.pick when it is
+    installed. The current project is in the prompt, not in the list.
+    "New project…" asks for a name and starts from the current project, so
+    adding ".sub" is quick. "No project" removes the project.
+
+Modify (m) ~
+    With one task, the prompt holds the task as Taskwarrior input: the
+    description, then project, priority, due, scheduled, wait, until and
+    recur, then +tags. Edit it as text. When you delete an attribute or tag
+    from the line, the plugin removes it from the task. Unique prefixes of
+    attribute names (pro:) and UDAs are recognized. -word options pass
+    through unchanged.
+    With a selection, the prompt is empty. The modifications that you type
+    apply to every selected task, as `task <uuids> modify ...` does.
+
+Add (a, n, :Task add) ~
+    Taskwarrior `task add` input. Tab completes as for |:Task|.
+
+Annotate (A) ~
+    The annotation text.
+
+==============================================================================
+8. DETAIL FLOAT                                                 *task-detail*
+
+<CR> in a report, or <CR> in the picker, shows one task in a float. The
+float shows the task as markdown: ID, status, project, priority, tags, the
+dates (with the time until each date), recurrence, dependencies, urgency,
+UUID and annotations. The float closes when you leave it.
+
+Keys in the float close it first and then act on the task, so the prompts
+and the refresh happen in the report under it.
+
+Key        Action ~
+q <Esc>    Close.
+gx         Open the first link in the annotations.
+d          Mark done.
+s          Start or stop.
+D          Set or clear the due date with a prompt.
+w{x} > <   Set or move the due date (|task-due|).
+P          Set the project.
+t          Tag.
+m          Modify.
+e          Edit in $EDITOR.
+A          Annotate.
+x          Delete.
+
+==============================================================================
+9. PICKER                                                       *task-picker*
+
+<leader>T, or `require('task.pick').open()`, opens a mini.pick picker over
+the tasks of |task-config-picker_report|, most urgent first. Each item shows
+the project, description, tags and time until the due date. The preview
+shows the same lines as the detail float.
+
+Key        Action ~
+<CR>       Open the task in the detail float.
+<C-x>      Mark or unmark a task (mini.pick).
+<M-CR>     Choose an action for the marked tasks: done, start or stop,
+           raise or lower priority, due date, project, tag, modify, edit,
+           annotate or delete.
+
+`open()` takes an optional table: { report = "...", filter = "..." }.
+
+==============================================================================
+10. PRINTING                                                    *task-print*
+
+|:Task-print|, |:TaskPrint|, p in a report and <leader>P typeset a report as
+a PDF with Typst. The tasks come from the same export as the report buffer
+and are grouped by project in the same order. Each task gets a checkbox, its
+priority, tags, annotations, and scheduled and due dates. The dates are
+absolute and in local time, because a relative date such as "2d" is wrong
+on paper the next day. Overdue dates and dates due soon are marked.
+
+The PDF is written to stdpath("cache")/task/{report}.pdf. It opens in the
+default viewer, or it goes to |task-config-print| `command`.
+
+==============================================================================
+11. SYNCING AND REFRESHING                                      *task-sync*
+
+S in a report runs `task sync` with the server set in your taskrc. The
+plugin tells you when the sync starts and when it ends.
+
+The plugin also syncs every |task-config-sync_interval| seconds without a
+message. It reports a failure only when the last sync succeeded, so being
+offline does not raise an error every few minutes.
+
+Open reports refresh after every change made from Neovim. While a report is
+open, the plugin also watches the task database and refreshes the reports
+when something else (the shell, a sync, another Neovim) writes to it. Turn
+this off with |task-config-watch|.
+
+==============================================================================
+12. CONFIGURATION                                               *task-config*
+
+The defaults are in lua/task/init.lua. To change them:
+>lua
+    require('task').setup({
+      report = 'list',
+      print = { command = { 'lp' } },
+    })
+<
+setup() merges the options into the defaults and restarts the periodic sync.
+
+                                                        *task-config-report*
+report          string (default "next")
+                The report for a bare |:Task|, <leader>t and <leader>j.
+
+                                                *task-config-picker_report*
+picker_report   string (default "next")
+                The report that the picker lists.
+
+                                                *task-config-panel_height*
+panel_height    number (default 10)
+                Rows in the task panel (<leader>j).
+
+                                                        *task-config-watch*
+watch           boolean (default true)
+                Refresh open reports when something else writes the task
+                database.
+
+                                                    *task-config-auto_sync*
+auto_sync       boolean (default true)
+                Sync with the server periodically.
+
+                                                *task-config-sync_interval*
+sync_interval   number (default 300)
+                Seconds between periodic syncs.
+
+                                                        *task-config-print*
+print           table (default { paper = "us-letter", command = nil })
+                `paper` is a Typst paper name. `command` is a list such as
+                { "lp" } that receives the PDF path as its last argument.
+                nil opens the PDF in the default viewer.
+
+                                                        *task-config-taskrc*
+taskrc          string, function or nil
+                The taskrc to use, as a path or a function that returns a
+                path. The default returns $TASKRC if it is set, otherwise
+                ~/.config/task/taskrc.{background} if that file exists. nil
+                leaves $TASKRC as it is.
+
+==============================================================================
+13. HIGHLIGHTS                                              *task-highlights*
+
+The groups are default links, so a colorscheme can set them. They are linked
+again after every |:colorscheme|.
+
+Group               Default link        Used for ~
+TaskProject         Title               Project lines
+TaskCount           Comment             Task count on a project line
+TaskUrgency         Special             Density cell
+TaskUrgencyValue    Comment             Urgency value
+TaskTag             Comment             Tags
+TaskActive          DiagnosticOk        Started tasks
+TaskOverdue         DiagnosticError     Due date in the past
+TaskDueSoon         DiagnosticWarn      Due within two days
+TaskDue             Comment             Other due dates
+TaskPriorityH       DiagnosticError     Priority H
+TaskPriorityM       DiagnosticWarn      Priority M
+TaskPriorityL       DiagnosticHint      Priority L
+TaskEmpty           Comment             "No matching tasks"
+TaskError           DiagnosticError     Taskwarrior errors in a report
+TaskHelpKey         Special             Keys in the ? float
+TaskHelpNote        Comment             Note in the ? float
+
+==============================================================================
+14. LUA API                                                     *task-api*
+
+require('task')
+    .setup({opts})                Configure (|task-config|).
+    .command({args}, {mods})      Run |:Task| with an argument string.
+    .config                       The current options.
+
+require('task.view')
+    .open({report}, {filter}, {mods})
+                                  Open a report buffer.
+    .panel({report}, {filter}, {height})
+                                  Open or close the task panel.
+    .refresh_all()                Refresh every open report.
+
+require('task.pick')
+    .open([{opts}])               Open the picker (|task-picker|).
+
+require('task.detail')
+    .open({uuid})                 Show a task in the detail float.
+
+require('task.print')
+    .report({report}, {filter})   Print a report (|task-print|).
+
+require('task.actions')
+    Each action takes a list of tasks as `task export` gives them:
+    .done  .delete  .toggle  .due  .project  .tag  .modify  .edit
+    .annotate  .priority(tasks, step)  .set_due(tasks, value)
+    .shift_due(tasks, days)  .undo()  .sync([{quiet}])
+
+==============================================================================
+15. FILES                                                       *task-files*
+
+plugin/task.lua         Commands, global mappings, highlights and the
+                        periodic sync.
+lua/task/init.lua       Configuration, :Task and completion.
+lua/task/cli.lua        Runs Taskwarrior and reads its output.
+lua/task/view.lua       Report buffers, their keys and the database watcher.
+lua/task/actions.lua    Changes to tasks, shared by the report, the float
+                        and the picker.
+lua/task/detail.lua     The detail float.
+lua/task/pick.lua       The picker.
+lua/task/print.lua      Printing, with the Typst template print.typ.
+
+ vim:tw=78:ts=8:ft=help:norl:

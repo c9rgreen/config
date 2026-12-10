@@ -2,6 +2,9 @@
 --
 -- :Task [report] [filter]  opens a report buffer (next by default)
 -- :Task add <input>        adds a task, as `task add` would
+-- :Task print [report] [filter]  typesets a report as a PDF (needs typst);
+--                          bare, the report on screen as shown, folds and
+--                          all; :TaskPrint and <leader>P do the same
 -- require('task.pick').open()  picks from pending tasks with mini.pick
 --
 -- Taskwarrior stays the only store: every view is read from `task export`
@@ -26,6 +29,10 @@ M.config = {
    -- starts failing.
    auto_sync = true,
    sync_interval = 5 * 60,
+   -- :Task print: a Typst paper name, and a command to send the PDF to,
+   -- its path appended, such as { 'lp' } (nil opens it in the default
+   -- viewer instead).
+   print = { paper = 'us-letter', command = nil },
    -- A path, or a function returning one (nil leaves TASKRC alone).
    taskrc = function()
       if vim.env.TASKRC then
@@ -98,10 +105,22 @@ function M.command(args, mods)
       end
       return require('task.actions').add_line(line, { notify = true })
    end
+   local printing = words[1] == 'print'
+   if printing then
+      args = args:gsub('^%s*print', '', 1)
+      table.remove(words, 1)
+      -- No report or filter: the report on screen, as it is shown.
+      if #words == 0 then
+         return require('task.print').current()
+      end
+   end
    local report = M.config.report
    if words[1] and vim.tbl_contains(cli.report_names(), words[1]) then
       report = words[1]
       args = args:gsub('^%s*' .. vim.pesc(report), '', 1)
+   end
+   if printing then
+      return require('task.print').report(report, vim.trim(args))
    end
    require('task.view').open(report, vim.trim(args), mods)
 end
@@ -199,7 +218,9 @@ function M.complete(lead, line, pos)
       return out
    end
    if #words == 0 then
-      add({ 'add' })
+      add({ 'add', 'print' })
+      add(cli.report_names())
+   elseif #words == 1 and words[1] == 'print' then
       add(cli.report_names())
    end
    add(vim.tbl_map(function(a) return a .. ':' end, ATTRS))

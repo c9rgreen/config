@@ -210,6 +210,30 @@ local function render(buf, tasks, err, opts)
    restore_views(buf, views, opts and opts.focus)
 end
 
+-- What a report buffer shows, top to bottom: its projects with their
+-- tasks as rendered, each marked closed when its fold is closed in `win`.
+function M.snapshot(buf, win)
+   local s = M.state[buf]
+   win = win or vim.fn.bufwinid(buf)
+   local groups, current = {}, nil
+   for row = 1, vim.api.nvim_buf_line_count(buf) do
+      local project = s.headers[row]
+      if project then
+         local closed = win ~= -1 and vim.api.nvim_win_call(win, function()
+            return vim.fn.foldclosed(row) ~= -1
+         end)
+         current = { project = project, tasks = {}, closed = closed }
+         groups[#groups + 1] = current
+      else
+         local uuid = M.uuid_at(buf, row - 1)
+         if uuid and current then
+            table.insert(current.tasks, s.tasks[uuid])
+         end
+      end
+   end
+   return { report = s.report, filter = s.filter, groups = groups }
+end
+
 function M.refresh(buf, opts)
    local s = M.state[buf]
    if not s then
@@ -397,6 +421,7 @@ local KEYS = {
    { 'n', '/', 'Change the filter' },
    { 'n', 'r', 'Refresh' },
    { 'n', 'S', 'Sync with the server' },
+   { 'n', 'p', 'Print this view as a PDF' },
    { 'n', 'q', 'Close' },
    { 'n', '?', 'Show these keys' },
 }
@@ -497,6 +522,7 @@ local function keymaps(buf)
       M.refresh(buf)
    end, 'Refresh')
    map('n', 'S', actions.sync, 'Sync')
+   map('n', 'p', function() require('task.print').view(buf, vim.api.nvim_get_current_win()) end, 'Print')
    map('n', 'q', function() close(buf) end, 'Close')
    map('n', '?', help, 'Show keys')
 end
