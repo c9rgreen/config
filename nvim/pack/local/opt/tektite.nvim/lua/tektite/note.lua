@@ -21,7 +21,9 @@ function M.apply_window(win, buf)
    if not vim.api.nvim_win_is_valid(win) then
       return
    end
-   local wo = vim.wo[win]
+   -- [0]: local to this window and buffer, so other files opened in the window
+   -- do not inherit a note's display options.
+   local wo = vim.wo[win][0]
    wo.conceallevel = 2
    wo.concealcursor = vim.b[buf].tektite_mode == 'reading' and 'nc' or ''
    wo.wrap = config.options.wrap
@@ -386,6 +388,9 @@ function M.wrap_selection(left, right, insert_after)
       srow, scol, erow, ecol = erow, ecol, srow, scol
    end
    local buf = vim.api.nvim_get_current_buf()
+   if vim.b[buf].tektite_mode == 'reading' then
+      M.set_mode(buf, 'editing')
+   end
    if mode == 'V' then
       scol = 1
       ecol = #vim.api.nvim_buf_get_lines(buf, erow - 1, erow, false)[1]

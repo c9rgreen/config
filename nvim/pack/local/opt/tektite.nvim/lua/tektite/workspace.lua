@@ -57,6 +57,10 @@ end
 -- Open (or switch to) the workspace for a vault. `note` is an absolute
 -- path to open in it.
 function M.open(root, note)
+   if vim.fn.isdirectory(root) ~= 1 then
+      util.warn('No vault folder at ' .. root)
+      return nil
+   end
    local vault = vaultmod.get(root)
    local ws = M.find(vault.root)
    if ws then

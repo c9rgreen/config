@@ -123,13 +123,22 @@ end
 function M.close(ws, buf)
    buf = buf or vim.api.nvim_win_get_buf(ws:main_win())
    if vim.bo[buf].modified then
-      if require('tektite.config').options.auto_save then
+      local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ':t')
+      local save = require('tektite.config').options.auto_save
+      if not save then
+         local choice = vim.fn.confirm('Save changes to ' .. name .. '?', '&Save\n&Discard\n&Cancel', 3)
+         if choice ~= 1 and choice ~= 2 then
+            return
+         end
+         save = choice == 1
+      end
+      if save then
          vim.api.nvim_buf_call(buf, function() vim.cmd('silent! update') end)
-      else
-         local choice = vim.fn.confirm('Save changes to ' .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ':t') .. '?', '&Save\n&Discard\n&Cancel', 3)
-         if choice == 1 then
-            vim.api.nvim_buf_call(buf, function() vim.cmd('silent update') end)
-         elseif choice ~= 2 then
+         -- A write can fail (a moved folder, a read-only file), and the buffer
+         -- is deleted by force below, so ask before the edits are lost.
+         if vim.bo[buf].modified
+            and vim.fn.confirm('Could not save ' .. name .. '. Discard changes?', '&Discard\n&Cancel', 2) ~= 1
+         then
             return
          end
       end

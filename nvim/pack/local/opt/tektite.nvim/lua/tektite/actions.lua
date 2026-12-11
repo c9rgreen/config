@@ -21,7 +21,7 @@ local function ws()
       return w
    end
    local root = require('tektite.vault').locate(nil)
-   return ws_mod().open(root)
+   return ws_mod().open(root) or error('tektite: no workspace to act on', 0)
 end
 M.ws = ws
 
@@ -343,7 +343,8 @@ function M.insert_link()
       end
       local row, col = unpack(vim.api.nvim_win_get_cursor(0))
       local line = vim.api.nvim_get_current_line()
-      local at = math.min(col + 1, #line)
+      -- Just past the character under the cursor, which may be multibyte.
+      local at = line == '' and 0 or col + 1 + vim.str_utf_end(line, col + 1)
       vim.api.nvim_buf_set_text(buf, row - 1, at, row - 1, at, { link })
       vim.api.nvim_win_set_cursor(0, { row, at + #link - 1 })
    end

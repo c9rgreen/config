@@ -116,8 +116,9 @@ function M.stem(rel)
    return (M.basename(rel):gsub('%.md$', ''))
 end
 
+-- A + stays a +, as in Obsidian: file names may contain one.
 function M.url_decode(s)
-   return (s:gsub('+', ' '):gsub('%%(%x%x)', function(h)
+   return (s:gsub('%%(%x%x)', function(h)
       return string.char(tonumber(h, 16))
    end))
 end

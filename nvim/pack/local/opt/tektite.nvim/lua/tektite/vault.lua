@@ -85,12 +85,12 @@ function M.locate(arg)
       end
       return nil, nil
    end
-   if config.options.vault then
-      return util.normalize(vim.fn.expand(config.options.vault)), nil
-   end
    local cwd_root = M.find_root(vim.fn.getcwd())
    if cwd_root then
       return cwd_root, nil
+   end
+   if config.options.vault then
+      return util.normalize(vim.fn.expand(config.options.vault)), nil
    end
    local known = M.known()
    for _, v in ipairs(known) do
