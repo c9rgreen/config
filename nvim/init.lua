@@ -48,7 +48,8 @@ vim.keymap.set('t', '<M-Esc>', '<C-\\><C-n>', { desc = 'Exit terminal' })
 -- Use ripgrep for :find
 if vim.fn.executable('rg') == 1 then
    -- The file list is cached across the keystrokes of one completion session
-   -- (cmdcomplete is true while the wildmenu is filtering).
+   -- (cmdcomplete is true while the wildmenu is filtering), and dropped when
+   -- the command line closes so a cancelled completion does not leave it stale.
    local fnames
    function _G.ripgrep(cmdarg, cmdcomplete)
       if not fnames then
@@ -60,6 +61,13 @@ if vim.fn.executable('rg') == 1 then
       end
       return result
    end
+
+   vim.api.nvim_create_autocmd('CmdlineLeave', {
+      group = vim.api.nvim_create_augroup('config_ripgrep_find', { clear = true }),
+      callback = function()
+         fnames = nil
+      end,
+   })
 
    vim.opt.findfunc = 'v:lua.ripgrep'
 end
