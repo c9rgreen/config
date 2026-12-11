@@ -306,12 +306,15 @@ function M.edit(tasks)
       end
    end
 
+   -- Set when the float is closed by hand, which stops the editor: that is
+   -- not a failed edit.
+   local dismissed = false
    local job = vim.fn.jobstart({ 'task', t.uuid, 'edit' }, {
       term = true,
       env = rc and { TASKRC = vim.fn.expand(rc) } or nil,
       on_exit = function(_, code)
          vim.schedule(function()
-            if code == 0 then
+            if code == 0 or dismissed then
                close()
             else
                notify('task edit failed; press q to close it', vim.log.levels.ERROR)
@@ -331,7 +334,10 @@ function M.edit(tasks)
       group = augroup,
       pattern = tostring(win),
       once = true,
-      callback = function() vim.fn.jobstop(job) end,
+      callback = function()
+         dismissed = true
+         vim.fn.jobstop(job)
+      end,
    })
    vim.api.nvim_create_autocmd('VimResized', {
       group = augroup,
@@ -358,6 +364,14 @@ function M.sync(opts)
    if syncing then
       if not quiet then
          notify('Already syncing')
+      end
+      return
+   end
+   -- Checked before `syncing` is set: vim.system raises when task is missing,
+   -- which would leave the flag stuck.
+   if vim.fn.executable('task') ~= 1 then
+      if not quiet then
+         notify('task is not installed', vim.log.levels.ERROR)
       end
       return
    end
@@ -442,6 +456,14 @@ local function diff(t, line)
       return match
    end
 
+   -- The prompt starts with the description. While it is left as it was, it
+   -- is set aside whole: a word in it such as "re:" or "+1" is text, not an
+   -- attribute or a tag.
+   local kept = line == t.description or vim.startswith(line, t.description .. ' ')
+   if kept then
+      line = line:sub(#t.description + 1)
+   end
+
    local words, attrs, tags, extra = {}, {}, {}, {}
    for _, tok in ipairs(cli.split(line)) do
       local k, v = tok:match('^([%w_]+):(.*)$')
@@ -458,9 +480,14 @@ local function diff(t, line)
    end
 
    local args = {}
-   local desc = attrs.description or table.concat(words, ' ')
+   local explicit = attrs.description
    attrs.description = nil
-   if desc ~= '' and desc ~= table.concat(cli.split(t.description), ' ') then
+   local desc = explicit or table.concat(words, ' ')
+   if kept and not explicit then
+      -- Words typed after the attributes are added to the description.
+      desc = #words > 0 and (t.description .. ' ' .. desc) or t.description
+   end
+   if desc ~= '' and desc ~= t.description and desc ~= table.concat(cli.split(t.description), ' ') then
       args[#args + 1] = 'description:' .. desc
    end
 

@@ -65,6 +65,10 @@ function M.start()
       return
    end
    state.started = true
+   -- Without Timewarrior there is nothing to show, and running it would raise.
+   if vim.fn.executable('timew') ~= 1 then
+      return
+   end
    cli.subscribe(M.refresh)
    local timer = vim.uv.new_timer()
    timer:start(60000, 60000, vim.schedule_wrap(function()
