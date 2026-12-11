@@ -1,5 +1,5 @@
 -- Render mermaid sources to PNG with mermaid-cli (mmdc), cached on disk by
--- content+theme hash so a diagram is only rendered once per edit.
+-- content+theme+scale hash so a diagram is only rendered once per edit.
 
 local M = {}
 
@@ -24,7 +24,7 @@ function M.opts(config)
 end
 
 function M.key(src, opts)
-   return vim.fn.sha256(opts.theme .. '\0' .. src)
+   return vim.fn.sha256(opts.theme .. '\0' .. opts.scale .. '\0' .. src)
 end
 
 -- cb(png_path|nil, err|nil) — called from the mmdc exit callback (fast path

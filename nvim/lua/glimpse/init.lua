@@ -126,9 +126,21 @@ local function link_target(target)
    return (target:gsub('%s+["\'].-["\']%s*$', ''))
 end
 
+-- With 'conceallevel' set, the Treesitter markdown query hides both fence
+-- lines, and a hidden line shows none of its added lines.
+local function fences_hidden(buf)
+   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+      if vim.wo[win].conceallevel > 0 then
+         return true
+      end
+   end
+   return false
+end
+
 local function scan(buf)
    local items = {}
    local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+   local hidden_fences = fences_hidden(buf)
    local i = 1
    while i <= #lines do
       local lang = lines[i]:match('^%s*```+%s*{?(%w+)}?%s*$')
@@ -150,8 +162,14 @@ local function scan(buf)
                src = source,
                key = lang .. ':' .. diagrams[lang].key(source, opts),
                opts = opts,
-               row = close - 1,
+               -- Below the closing fence, or below the last source line when
+               -- the fence is hidden.
+               row = hidden_fences and close - 2 or close - 1,
             }
+         end
+         -- Step past the closing fence even when the block is empty, or it
+         -- would be read as the start of a code block.
+         if close then
             i = close
          end
       elseif lines[i]:match('^%s*```') then
@@ -269,13 +287,11 @@ end
 -- spills out of that one and over its neighbour.
 local function avail_cols(buf, max_width)
    local width
-   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if vim.api.nvim_win_get_buf(win) == buf then
-         local info = vim.fn.getwininfo(win)[1]
-         if info then
-            local w = info.width - info.textoff
-            width = width and math.min(width, w) or w
-         end
+   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+      local info = vim.fn.getwininfo(win)[1]
+      if info then
+         local w = info.width - info.textoff
+         width = width and math.min(width, w) or w
       end
    end
    return math.max(1, math.min(max_width, (width or vim.o.columns) - 1))
@@ -375,6 +391,11 @@ local function block_top(win, buf, anchor, closed, top, rows)
    local sp = vim.fn.screenpos(win, anchor + 1, 1)
    if sp.row > 0 then
       local h = vim.api.nvim_win_text_height(win, { start_row = anchor, end_row = anchor })
+      -- A concealed line has no height and shows none of its added lines, and
+      -- screenpos() answers for the line after it.
+      if h.all - h.fill <= 0 then
+         return nil
+      end
       return sp.row + (h.all - h.fill)
    end
    -- The anchor line has scrolled off the top, but part of its block can still
@@ -403,19 +424,36 @@ local function block_top(win, buf, anchor, closed, top, rows)
    return nil
 end
 
+-- Two images on one line each add a block below it, stacked in the order the
+-- marks are listed. Returns the rows the blocks above `mark`'s take up.
+local function rows_above(buf, row, mark)
+   local above = 0
+   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, ns, { row, 0 }, { row, -1 }, { details = true })) do
+      if m[1] == mark then
+         break
+      end
+      above = above + #(m[4].virt_lines or {})
+   end
+   return above
+end
+
 -- Areas the images have to stay out of. Neovim draws floating windows and the
 -- completion menu as ordinary text, and images sit on top of text, so an image
 -- overlapping one would hide it until something moved. A window's border is
 -- not counted in the size it reports, hence the extra cell on each side.
+-- Each float carries its window and zindex, so a float showing images can
+-- ignore itself and the floats stacked below it.
 local function occluders()
    local rects = {}
    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if vim.api.nvim_win_get_config(win).relative ~= '' then
+      local config = vim.api.nvim_win_get_config(win)
+      if config.relative ~= '' and not config.hide then
          local info = vim.fn.getwininfo(win)[1]
          if info then
             rects[#rects + 1] = {
                top = info.winrow - 1, bot = info.winrow + info.height,
                left = info.wincol - 1, right = info.wincol + info.width,
+               win = win, zindex = config.zindex or 50,
             }
          end
       end
@@ -449,13 +487,17 @@ local function paint(force)
          local col = info.wincol + info.textoff
          local text_cols = math.max(1, info.width - info.textoff)
          local lines = vim.api.nvim_buf_line_count(buf)
+         -- An ordinary window sits below every float.
+         local win_config = vim.api.nvim_win_get_config(win)
+         local zindex = win_config.relative ~= '' and (win_config.zindex or 50) or 0
          -- Collect the anchor rows first, so the fold check below -- the slow
          -- part -- can be done for all of them at once.
-         local anchors, lnums = {}, {}
+         local anchors, lnums, shared = {}, {}, {}
          for mark in pairs(mk) do
             local pos = vim.api.nvim_buf_get_extmark_by_id(buf, ns, mark, {})
             if #pos > 0 then
                anchors[mark] = pos[1]
+               shared[pos[1]] = (shared[pos[1]] or 0) + 1
                for _, lnum in ipairs({ pos[1] + 1, pos[1] + 2 }) do
                   if lnum <= lines then
                      lnums[#lnums + 1] = lnum
@@ -467,6 +509,9 @@ local function paint(force)
          for mark, m in pairs(mk) do
             local anchor = anchors[mark]
             local row = anchor and block_top(win, buf, anchor, closed, top, m.rows) or nil
+            if row and shared[anchor] > 1 then
+               row = row + rows_above(buf, anchor, mark)
+            end
             -- Trim to the window here, since the terminal knows nothing about
             -- splits and would happily draw past the edge. The stored width
             -- can also be out of date (a new split, or a second window
@@ -476,7 +521,8 @@ local function paint(force)
             local vis_bot = row and math.min(row + m.rows - 1, bot)
             if row then
                for _, r in ipairs(rects) do
-                  if vis_bot >= vis_top
+                  if r.win ~= win and (not r.zindex or r.zindex >= zindex)
+                     and vis_bot >= vis_top
                      and col <= r.right and col + cols - 1 >= r.left
                      and r.bot >= vis_top and r.top <= vis_bot
                   then
@@ -673,7 +719,8 @@ function M.attach(buf, static)
    bufs[buf] = { enabled = true, gen = 0, static = static }
    local group = vim.api.nvim_create_augroup('glimpse.buf.' .. buf, { clear = true })
    if not static then
-      vim.api.nvim_create_autocmd({ 'TextChanged', 'InsertLeave', 'BufWritePost' }, {
+      -- BufWinEnter: whether the fences are hidden depends on the window.
+      vim.api.nvim_create_autocmd({ 'TextChanged', 'InsertLeave', 'BufWritePost', 'BufWinEnter' }, {
          group = group,
          buffer = buf,
          callback = function()
@@ -738,11 +785,16 @@ local function image_buffer(buf, file)
    local path = vim.fn.fnamemodify(file, ':p')
    vim.bo[buf].swapfile = false
    vim.bo[buf].undolevels = -1
+   vim.bo[buf].modifiable = true -- :e runs this again on the same buffer
    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { path })
    vim.bo[buf].modified = false
    vim.bo[buf].modifiable = false
    vim.bo[buf].buftype = 'nowrite'
-   M.attach(buf, { kind = 'image', path = path, key = image_key(path), row = 0 })
+   local item = { kind = 'image', path = path, key = image_key(path), row = 0 }
+   if bufs[buf] then
+      bufs[buf].static = item -- the file changed, so its key did too
+   end
+   M.attach(buf, item)
 end
 
 -- ── setup ─────────────────────────────────────────────────────────────────
@@ -787,6 +839,18 @@ function M.setup(opts)
    })
    au('ColorScheme', {
       callback = render_all,
+   })
+   -- 'conceallevel' decides whether fence lines are hidden, and with them the
+   -- line a diagram goes below.
+   au('OptionSet', {
+      pattern = 'conceallevel',
+      callback = function()
+         for buf, b in pairs(bufs) do
+            if b.enabled and not b.static then
+               debounce(buf)
+            end
+         end
+      end,
    })
    -- The terminal forgets transmitted images while Neovim is suspended, and
    -- cell pixel size changes with font/window size.
