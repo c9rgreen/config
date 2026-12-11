@@ -34,7 +34,12 @@ vim.api.nvim_create_autocmd('FileType', {
          start(args.buf, lang)
       else
          ts.install({ lang }):await(vim.schedule_wrap(function(err)
-            if not err then
+            -- The buffer may be gone by now, and the install may have failed
+            -- without reporting an error.
+            if not err
+               and vim.api.nvim_buf_is_valid(args.buf)
+               and vim.list_contains(ts.get_installed(), lang)
+            then
                start(args.buf, lang)
             end
          end))
