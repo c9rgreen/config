@@ -57,7 +57,6 @@ brew "typst"
 brew "universal-ctags"
 brew "yazi"
 brew "zellij"
-brew "zk"
 brew "zoxide"
 
 # Casks (macOS only — Homebrew casks don't exist on Linux)

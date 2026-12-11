@@ -42,8 +42,6 @@ TOOLS = [
      "yazi", None, None, None),
     ("Canop/broot", "broot_@VER@.zip",
      "broot", "*@RARCH@-unknown-linux-musl/*", None, None),
-    ("zk-org/zk", "zk-@TAG@-linux-@ARCH_AMD64@.tar.gz",
-     "zk", None, None, None),
     ("typst/typst", "typst-@RARCH@-unknown-linux-musl.tar.xz",
      "typst", None, None, None),
     ("tectonic-typesetting/tectonic", "tectonic-@VER@-@RARCH@-unknown-linux-musl.tar.gz",

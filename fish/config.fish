@@ -105,12 +105,6 @@ if type -q eza
 end
 
 #
-# Global ZK notebook location
-# https://github.com/zk-org/zk-nvim
-#
-set -gx ZK_NOTEBOOK_DIR "$HOME/ZK"
-
-#
 # fzf shell integration
 # https://github.com/junegunn/fzf#fish
 #
