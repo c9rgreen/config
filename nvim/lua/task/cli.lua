@@ -60,24 +60,78 @@ function M.lines(args)
    return vim.split(vim.trim(res.stdout), '\n', { trimempty = true })
 end
 
+-- The active context as `cb({ name, read })`, or `cb(nil)` when none is
+-- set, with `report_off[name]` true for each report that ignores contexts
+-- (report.<name>.context=0). Read from `task _show` each time, because
+-- `task context` in the shell changes it by rewriting the taskrc.
+-- Contexts from before Taskwarrior 2.6 have a single `context.<name>`
+-- filter, used here as the read filter.
+function M.context(cb)
+   M.run({ '_show' }, function(res)
+      local conf, off = {}, {}
+      if res.code == 0 then
+         for line in vim.gsplit(res.stdout, '\n') do
+            local key, value = line:match('^([^=]+)=(.*)$')
+            if key then
+               conf[key] = value
+               local report = key:match('^report%.(.+)%.context$')
+               if report and value == '0' then
+                  off[report] = true
+               end
+            end
+         end
+      end
+      local name = conf.context
+      if not name or name == '' or name == 'none' then
+         return cb(nil, off)
+      end
+      cb({ name = name, read = conf['context.' .. name .. '.read'] or conf['context.' .. name] or '' }, off)
+   end)
+end
+
 -- `task <filter> export [report]`. With a report name, Taskwarrior applies
--- that report's filter and sort order too. Calls `cb(tasks)` or
--- `cb(nil, message)`.
+-- that report's filter and sort order too, and the active context's read
+-- filter is added here: Taskwarrior applies it to reports, but not to
+-- export. Calls `cb(tasks, nil, context)`, with the context applied (or
+-- nil), or `cb(nil, message)`.
 function M.export(filter, report, cb)
-   local args = vim.list_extend({}, filter)
-   args[#args + 1] = 'export'
-   if report then
-      args[#args + 1] = report
+   local function run(context)
+      local args = {}
+      if context and context.read ~= '' then
+         -- Parenthesized, as Taskwarrior does, so an `or` on either side
+         -- stays on its side.
+         args[1] = '('
+         vim.list_extend(args, M.split(context.read))
+         args[#args + 1] = ')'
+         if #filter > 0 then
+            args[#args + 1] = '('
+            vim.list_extend(args, filter)
+            args[#args + 1] = ')'
+         end
+      else
+         vim.list_extend(args, filter)
+      end
+      args[#args + 1] = 'export'
+      if report then
+         args[#args + 1] = report
+      end
+      M.run(args, function(res)
+         if res.code ~= 0 then
+            return cb(nil, M.message(res))
+         end
+         local ok, tasks = pcall(vim.json.decode, res.stdout, { luanil = { object = true, array = true } })
+         if not ok or type(tasks) ~= 'table' then
+            return cb(nil, 'Could not parse task export')
+         end
+         cb(tasks, nil, context)
+      end)
    end
-   M.run(args, function(res)
-      if res.code ~= 0 then
-         return cb(nil, M.message(res))
-      end
-      local ok, tasks = pcall(vim.json.decode, res.stdout, { luanil = { object = true, array = true } })
-      if not ok or type(tasks) ~= 'table' then
-         return cb(nil, 'Could not parse task export')
-      end
-      cb(tasks)
+   -- Without a report this is a lookup (a task by UUID), not a view.
+   if not report then
+      return run(nil)
+   end
+   M.context(function(context, off)
+      run(not off[report] and context or nil)
    end)
 end
 
@@ -201,6 +255,11 @@ function M.report_names()
    end
    table.sort(names)
    return names
+end
+
+-- Defined context names.
+function M.contexts()
+   return M.cached('contexts', { '_context' })
 end
 
 function M.udas()

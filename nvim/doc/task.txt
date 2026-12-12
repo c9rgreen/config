@@ -76,6 +76,22 @@ Requirements:
 :Task add
         Without {input}, prompt for the task (|task-prompts|).
 
+                                                            *:Task-context*
+:Task context {name}
+        Switch to a Taskwarrior context, as `task context {name}` does.
+        "none" clears it. Tab completes the defined contexts.
+:Task context
+        Without {name}, pick a context with |vim.ui.select()|. The active
+        one is marked, and "none" is listed while one is active.
+
+        Taskwarrior writes the choice to the taskrc, so the shell follows
+        it, and a context set in the shell applies here. Reports, the
+        picker and printing all show the context's read filter combined
+        with their own (Taskwarrior skips it for `task export`, so the
+        plugin adds it), except reports with `report.{name}.context=0`.
+        New tasks get its write filter, as `task add` does. Contexts are
+        defined in the shell: `task context define {name} {filter}`.
+
                                                                 *:Task-print*
 :Task print [report] [filter]
                                                                 *:TaskPrint*
@@ -101,7 +117,8 @@ Key          Action ~
 4. REPORT BUFFERS                                               *task-report*
 
 A report buffer shows one report, narrowed by an optional filter. Its name is
-"task://{report} {filter}" and its 'filetype' is "taskreport".
+"task://{report} {filter} @{context}", where @{context} is the active
+context (|:Task-context|), and its 'filetype' is "taskreport".
 
 The tasks keep the report's own sort order and are grouped by project. Each
 group is a fold under a project line that shows the number of tasks. Groups
@@ -153,6 +170,7 @@ u          Undo the last change (`task undo`).
 gx         Open the first link in the task's annotations, with
            |vim.ui.open()|.
 /          Change the filter. The buffer name changes to match.
+c          Switch context (|:Task-context|).
 r          Refresh. This also clears the cached project, tag and report
            lists.
 S          Sync with the server (|task-sync|).
@@ -307,9 +325,10 @@ message. It reports a failure only when the last sync succeeded, so being
 offline does not raise an error every few minutes.
 
 Open reports refresh after every change made from Neovim. While a report is
-open, the plugin also watches the task database and refreshes the reports
-when something else (the shell, a sync, another Neovim) writes to it. Turn
-this off with |task-config-watch|.
+open, the plugin also watches the task database and the taskrc, and
+refreshes the reports when something else (the shell, a sync, another
+Neovim) writes to the database or switches context. Turn this off with
+|task-config-watch|.
 
 ==============================================================================
 12. CONFIGURATION                                               *task-config*
@@ -338,7 +357,7 @@ panel_height    number (default 10)
                                                         *task-config-watch*
 watch           boolean (default true)
                 Refresh open reports when something else writes the task
-                database.
+                database or switches context.
 
                                                     *task-config-auto_sync*
 auto_sync       boolean (default true)
@@ -414,6 +433,8 @@ require('task.actions')
     .done  .delete  .toggle  .due  .project  .tag  .modify  .edit
     .annotate  .priority(tasks, step)  .set_due(tasks, value)
     .shift_due(tasks, days)  .undo()  .sync([{quiet}])
+    .context()                    Pick a context (|:Task-context|).
+    .set_context({name})          Switch context, or clear it with "none".
 
 ==============================================================================
 15. FILES                                                       *task-files*
@@ -422,7 +443,8 @@ plugin/task.lua         Commands, global mappings, highlights and the
                         periodic sync.
 lua/task/init.lua       Configuration, :Task and completion.
 lua/task/cli.lua        Runs Taskwarrior and reads its output.
-lua/task/view.lua       Report buffers, their keys and the database watcher.
+lua/task/view.lua       Report buffers, their keys and the database and
+                        taskrc watcher.
 lua/task/actions.lua    Changes to tasks, shared by the report, the float
                         and the picker.
 lua/task/detail.lua     The detail float.

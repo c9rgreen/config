@@ -2,6 +2,8 @@
 --
 -- :Task [report] [filter]  opens a report buffer (next by default)
 -- :Task add <input>        adds a task, as `task add` would
+-- :Task context [name|none]  switches context, as `task context` would;
+--                          bare, picks one
 -- :Task print [report] [filter]  typesets a report as a PDF (needs typst);
 --                          bare, the report on screen as shown, folds and
 --                          all; :TaskPrint and <leader>P do the same
@@ -23,7 +25,8 @@ M.config = {
    picker_report = 'next',
    -- Rows in the bottom panel, the quickfix list's default.
    panel_height = 10,
-   -- Refresh open reports when something else writes the task database.
+   -- Refresh open reports when something else writes the task database or
+   -- switches context.
    watch = true,
    -- Sync with the server every `sync_interval` seconds, quietly unless it
    -- starts failing.
@@ -104,6 +107,15 @@ function M.command(args, mods)
          return require('task.actions').add('')
       end
       return require('task.actions').add_line(line, { notify = true })
+   end
+   if words[1] == 'context' then
+      if #words > 2 then
+         return vim.notify('Usage: :Task context [name|none]', vim.log.levels.ERROR, { title = 'task' })
+      end
+      if words[2] then
+         return require('task.actions').set_context(words[2])
+      end
+      return require('task.actions').context()
    end
    local printing = words[1] == 'print'
    if printing then
@@ -217,8 +229,15 @@ function M.complete(lead, line, pos)
       add(cli.tags(), lead:sub(1, 1))
       return out
    end
+   if words[1] == 'context' then
+      if #words == 1 then
+         add(cli.contexts())
+         add({ 'none' })
+      end
+      return out
+   end
    if #words == 0 then
-      add({ 'add', 'print' })
+      add({ 'add', 'context', 'print' })
       add(cli.report_names())
    elseif #words == 1 and words[1] == 'print' then
       add(cli.report_names())

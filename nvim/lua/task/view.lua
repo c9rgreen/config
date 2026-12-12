@@ -67,8 +67,11 @@ function M.uuid_at(buf, row0)
    return s and marks[1] and s.marks[marks[1][1]]
 end
 
-local function name_for(report, filter)
+-- The buffer name, which shows the active context, if any, after the
+-- report and filter: task://next +home @work.
+local function name_for(report, filter, context)
    return 'task://' .. report .. (filter ~= '' and (' ' .. filter) or '')
+      .. (context and (' @' .. context) or '')
 end
 
 -- Remember each window's cursor task and closed project folds.
@@ -119,15 +122,19 @@ local function restore_views(buf, views, focus)
    end
 end
 
-local function render(buf, tasks, err, opts)
+local function render(buf, tasks, err, opts, context)
    local s = M.state[buf]
    local views = save_views(buf)
+   if (context and context.name) ~= s.context then
+      s.context = context and context.name
+      pcall(vim.api.nvim_buf_set_name, buf, name_for(s.report, s.filter, s.context))
+   end
 
    local lines, levels, headers, rows = {}, {}, {}, {}
    if err then
       lines = vim.split('Taskwarrior: ' .. err, '\n')
    elseif #tasks == 0 then
-      lines = { 'No matching tasks' }
+      lines = { s.context and ('No matching tasks in context ' .. s.context) or 'No matching tasks' }
    else
       local order, groups = {}, {}
       for _, t in ipairs(tasks) do
@@ -241,12 +248,12 @@ function M.refresh(buf, opts)
    end
    s.gen = s.gen + 1
    local gen = s.gen
-   cli.export(cli.split(s.filter), s.report, function(tasks, err)
+   cli.export(cli.split(s.filter), s.report, function(tasks, err, context)
       -- A newer refresh has been started, or the buffer is gone.
       if M.state[buf] ~= s or s.gen ~= gen or not vim.api.nvim_buf_is_valid(buf) then
          return
       end
-      render(buf, tasks, err, opts)
+      render(buf, tasks, err, opts, context)
    end)
 end
 
@@ -260,23 +267,71 @@ end
 
 local watcher = {}
 
-local function db_mtime()
-   local st = watcher.db and vim.uv.fs_stat(watcher.db)
+local function mtime(path)
+   local st = path and vim.uv.fs_stat(path)
    return st and (st.mtime.sec .. '.' .. st.mtime.nsec)
 end
 
--- Record the database as seen after a write made from Neovim, which
--- refreshes by itself, so the watcher does not refresh a second time.
+local function db_mtime()
+   return mtime(watcher.db)
+end
+
+-- The taskrc as Taskwarrior writes it on `task context`. Neovim may pick
+-- another one later (the other 'background'), so this is the one watched.
+local function rc_mtime()
+   return mtime(watcher.rc)
+end
+
+-- Record the database and taskrc as seen after a write made from Neovim,
+-- which refreshes by itself, so the watcher does not refresh a second time.
 function M.note_write()
    watcher.mtime = db_mtime()
+   watcher.rc_mtime = rc_mtime()
+end
+
+-- After a burst of events settles: refresh if the database or the taskrc
+-- has changed since it was last seen.
+local function settle()
+   watcher.timer:stop()
+   watcher.timer:start(300, 0, vim.schedule_wrap(function()
+      if not watcher.timer then
+         return
+      end
+      local db, rc = db_mtime(), rc_mtime()
+      if (db and db ~= watcher.mtime) or (rc and rc ~= watcher.rc_mtime) then
+         watcher.mtime, watcher.rc_mtime = db, rc
+         cli.invalidate()
+         M.refresh_all()
+      end
+   end))
 end
 
 local function unwatch()
-   if watcher.handle then
-      watcher.handle:close()
-      watcher.timer:close()
+   for _, h in ipairs({ watcher.handle, watcher.timer, watcher.rc_handle }) do
+      h:close()
    end
    watcher = {}
+end
+
+-- Refresh when the taskrc changes, as it does when the shell switches
+-- context. Its directory is watched, since a rewrite may replace the file.
+local function watch_rc()
+   local rc = cli.taskrc()
+   rc = vim.fs.normalize(vim.fn.expand(rc or '~/.taskrc'))
+   if not vim.uv.fs_stat(rc) then
+      return
+   end
+   local handle = vim.uv.new_fs_event()
+   local ok = handle:start(vim.fs.dirname(rc), {}, function(_, name)
+      if name == vim.fs.basename(rc) then
+         settle()
+      end
+   end)
+   if not ok then
+      return handle:close()
+   end
+   watcher.rc, watcher.rc_handle = rc, handle
+   watcher.rc_mtime = rc_mtime()
 end
 
 function M.watch()
@@ -291,17 +346,7 @@ function M.watch()
          return
       end
       local handle, timer = vim.uv.new_fs_event(), vim.uv.new_timer()
-      local ok = handle:start(dir, {}, function()
-         timer:stop()
-         timer:start(300, 0, vim.schedule_wrap(function()
-            local mtime = db_mtime()
-            if mtime and mtime ~= watcher.mtime then
-               watcher.mtime = mtime
-               cli.invalidate()
-               M.refresh_all()
-            end
-         end))
-      end)
+      local ok = handle:start(dir, {}, settle)
       if not ok then
          handle:close()
          timer:close()
@@ -310,6 +355,7 @@ function M.watch()
       watcher.handle, watcher.timer = handle, timer
       watcher.db = vim.fs.joinpath(dir, 'taskchampion.sqlite3')
       watcher.mtime = db_mtime()
+      watch_rc()
    end)
 end
 
@@ -366,7 +412,7 @@ local function set_filter(buf)
          return
       end
       s.filter = vim.trim(filter)
-      pcall(vim.api.nvim_buf_set_name, buf, name_for(s.report, s.filter))
+      pcall(vim.api.nvim_buf_set_name, buf, name_for(s.report, s.filter, s.context))
       M.refresh(buf)
    end)
 end
@@ -419,6 +465,7 @@ local KEYS = {
    { 'n', 'u', 'Undo the last change' },
    { 'n', 'gx', 'Open the first link in its annotations' },
    { 'n', '/', 'Change the filter' },
+   { 'n', 'c', 'Switch context' },
    { 'n', 'r', 'Refresh' },
    { 'n', 'S', 'Sync with the server' },
    { 'n', 'p', 'Print this view as a PDF' },
@@ -517,6 +564,7 @@ local function keymaps(buf)
    map('n', 'u', actions.undo, 'Undo')
    map('n', 'gx', task(function(ts) actions.open_url(ts[1]) end), 'Open link')
    map('n', '/', function() set_filter(buf) end, 'Change filter')
+   map('n', 'c', actions.context, 'Switch context')
    map('n', 'r', function()
       cli.invalidate()
       M.refresh(buf)

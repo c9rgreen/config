@@ -603,6 +603,42 @@ function M.open_url(t)
    vim.ui.open(url)
 end
 
+-- Switch to a context by name, or clear it with 'none', as `task context`
+-- does: the choice is written to the taskrc, so the shell follows too.
+function M.set_context(name)
+   cli.run({ 'context', name }, function(res)
+      if res.code == 0 then
+         notify(name == 'none' and 'No context' or ('Context: ' .. name))
+      end
+      finish(res)
+   end)
+end
+
+-- Pick a context from those defined, the active one marked, or none.
+function M.context()
+   cli.context(function(current)
+      local names = cli.contexts()
+      if #names == 0 then
+         return notify('No contexts defined (task context define <name> <filter>)', vim.log.levels.WARN)
+      end
+      local active = current and current.name
+      local choices = vim.list_extend({}, names)
+      if active then
+         choices[#choices + 1] = 'none'
+      end
+      vim.ui.select(choices, {
+         prompt = 'Context',
+         format_item = function(name)
+            return name == active and (name .. ' (active)') or name
+         end,
+      }, function(name)
+         if name and name ~= active then
+            M.set_context(name)
+         end
+      end)
+   end)
+end
+
 -- Pick one of the actions above for a set of tasks, for the picker's marks.
 function M.choose(tasks)
    local choices = {
