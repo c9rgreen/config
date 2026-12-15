@@ -441,9 +441,73 @@ function M.refresh(buf)
    end)
 end
 
+-- Code fences. With 'conceallevel' set, the Treesitter markdown query hides
+-- both fence lines of a block unless the cursor is on them, so the fences
+-- vanish while a block is being written. Guard the query's fence patterns
+-- with a predicate that fails in a note in editing mode; reading mode and
+-- other markdown buffers conceal as before.
+local fences_patched = false
+local fence_files -- the query files the patch was last made from
+
+-- Restart a running highlighter: it keeps the query it started with and the
+-- lines it has already concealed.
+local function restart_highlighter(buf)
+   local hl = vim.treesitter.highlighter.active[buf]
+   if hl then
+      local lang = hl.tree:lang()
+      vim.treesitter.stop(buf)
+      vim.treesitter.start(buf, lang)
+   end
+end
+
+local function patch_fences(buf)
+   if not config.options.render.code_fences then
+      return
+   end
+   local query = vim.treesitter.query
+   pcall(function()
+      -- The patched query takes the place of Neovim's own lookup, so patch
+      -- again when the files change (a plugin or parser added since).
+      local files = query.get_files('markdown', 'highlights')
+      local key = table.concat(files, '\n')
+      if key == fence_files then
+         return
+      end
+      fence_files = key
+      local src = {}
+      for _, file in ipairs(files) do
+         src[#src + 1] = util.read(file)
+      end
+      -- The directives stay as written: Neovim looks for them in the query.
+      local text, n = table.concat(src, '\n'):gsub(
+         '%(#set! conceal ""%)%s*%(#set! conceal_lines ""%)',
+         '(#tektite-fence-conceal?)\n  %0'
+      )
+      if n == 0 and not fences_patched then
+         return
+      end
+      if n > 0 then
+         query.add_predicate('tektite-fence-conceal?', function(_, _, source)
+            return not (type(source) == 'number' and vim.b[source].tektite_mode == 'editing')
+         end, { force = true })
+      end
+      query.set('markdown', 'highlights', text)
+      fences_patched = n > 0
+      restart_highlighter(buf)
+   end)
+end
+
+-- A note changed mode: conceal or show its code fences again.
+function M.mode_changed(buf)
+   if fences_patched then
+      pcall(restart_highlighter, buf)
+   end
+end
+
 local attached = {}
 
 function M.attach(buf, vault)
+   patch_fences(buf)
    if attached[buf] then
       M.refresh(buf)
       return

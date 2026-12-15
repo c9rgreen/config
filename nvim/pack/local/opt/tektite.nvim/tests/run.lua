@@ -158,8 +158,9 @@ test('icons: mini.icons in explorer, picker, panel and tabs', function()
    local ebuf = vim.api.nvim_win_get_buf(ws.explorer)
    local rows = vim.api.nvim_buf_get_lines(ebuf, 0, -1, false)
    truthy(vim.tbl_contains(rows, '▶ D Projects'), vim.inspect(rows))
-   truthy(vim.tbl_contains(rows, 'M Welcome'), vim.inspect(rows))
-   truthy(vim.tbl_contains(rows, 'F image.png'), vim.inspect(rows))
+   -- File icons sit under the folder icons, past the fold marker column.
+   truthy(vim.tbl_contains(rows, '  M Welcome'), vim.inspect(rows))
+   truthy(vim.tbl_contains(rows, '  F image.png'), vim.inspect(rows))
    -- The icon carries its mini.icons highlight.
    local found = false
    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(ebuf, -1, 0, -1, { details = true })) do
@@ -381,39 +382,152 @@ test('render: comments, highlights, footnotes, mermaid', function()
    vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
-test('palette: mini.pick when set up', function()
-   local started
-   _G.MiniPick = {
-      start = function(o) started = o end,
-      default_show = function(buf, items)
-         vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.tbl_map(function(i) return i.text end, items))
-      end,
-   }
-   local actions = require('tektite.actions')
-   actions.open_palette()
-   truthy(started and started.source.name == 'Tektite', 'mini.pick started')
-   local item
-   for _, i in ipairs(started.source.items) do
-      if i.action == 'toggle_left_sidebar' then
-         item = i
-      end
+test('explorer: nested rows are indented under a guide', function()
+   local explorer = require('tektite.explorer')
+   local e = ws.ex
+   local ebuf = vim.api.nvim_win_get_buf(ws.explorer)
+   local function rows()
+      explorer.render(ws)
+      return vim.api.nvim_buf_get_lines(ebuf, 0, -1, false)
    end
-   truthy(item and item.text:find('Toggle left sidebar', 1, true), 'item')
-   local sbuf = vim.api.nvim_create_buf(false, true)
-   started.source.show(sbuf, { item }, {})
-   eq(vim.api.nvim_buf_get_lines(sbuf, 0, 1, false)[1], item.text)
-   vim.api.nvim_buf_delete(sbuf, { force = true })
-   started.source.choose(item)
-   vim.wait(50, function() return not ws:valid(ws.explorer) end)
+   e.expanded['Projects'] = true
+   local r = rows()
+   truthy(vim.tbl_contains(r, '▼ Projects'), vim.inspect(r))
+   truthy(vim.tbl_contains(r, '│ · Plan'), vim.inspect(r))
+   local guide = false
+   for _, m in ipairs(vim.api.nvim_buf_get_extmarks(ebuf, -1, 0, -1, { details = true })) do
+      guide = guide or m[4].hl_group == 'TektiteIndentGuide'
+   end
+   truthy(guide, 'guide highlight')
+   -- With icons a file is indented past its folder's icon.
+   _G.MiniIcons = { get = function(category) return category == 'directory' and 'D' or 'M', 'MiniIconsGrey', false end }
+   r = rows()
+   truthy(vim.tbl_contains(r, '▼ D Projects'), vim.inspect(r))
+   truthy(vim.tbl_contains(r, '│   M Plan'), vim.inspect(r))
+   _G.MiniIcons = nil
+   require('tektite.config').options.explorer.indent_guides = false
+   r = rows()
+   truthy(vim.tbl_contains(r, '  · Plan'), vim.inspect(r))
+   require('tektite.config').options.explorer.indent_guides = true
+   e.expanded['Projects'] = nil
+   rows()
+end)
+
+-- mini.pick and mini.fuzzy, when mini.nvim is installed.
+local has_mini = pcall(vim.cmd.packadd, 'mini.nvim') and pcall(require, 'mini.pick')
+
+-- Open a picker in mini.pick, type `keys` into it and wait for it to close.
+-- `config` adds to mini.pick's setup.
+local function with_mini_pick(keys, open, config)
+   require('mini.pick').setup(vim.tbl_deep_extend('force', { delay = { async = 1, busy = 1 } }, config or {}))
+   vim.api.nvim_feedkeys(vim.keycode(keys), 't', false)
+   -- A picker still open when the keys run out would wait for one more, and
+   -- headless Neovim then exits with status 0: the run would end as a pass.
+   -- Close the picker instead and fail the test.
+   local starved = false
+   local getcharstr = vim.fn.getcharstr
+   vim.fn.getcharstr = function(...)
+      if vim.fn.getchar(1) == 0 then
+         starved = true
+         vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 't', false)
+      end
+      return getcharstr(...)
+   end
+   local ok, err = pcall(open)
+   vim.fn.getcharstr = getcharstr
+   if not ok then
+      error(err, 0)
+   end
+   vim.wait(200, function() return not MiniPick.is_picker_active() end)
+   _G.MiniPick = nil
+   truthy(not starved, 'mini.pick was still open after its keys: ' .. keys)
+end
+
+test('picker: opens in mini.pick when it is set up', function()
+   if not has_mini then
+      return io.write('     (skipped: mini.nvim is not installed)\n')
+   end
+   local picked, how, created
+   local opts = {
+      title = 't',
+      items = { { text = 'alpha' }, { text = 'beta' }, { text = 'gamma' } },
+      on_select = function(item, _, h) picked, how = item.text, h end,
+      on_create = function(q) created = q end,
+   }
+   with_mini_pick('bt<CR>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return picked ~= nil end)
+   eq({ picked, how }, { 'beta', 'edit' })
+   picked = nil
+   with_mini_pick('gm<C-v>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return picked ~= nil end)
+   eq({ picked, how }, { 'gamma', 'vsplit' })
+   -- No match: <CR> takes the "Create ..." row.
+   with_mini_pick('delta<CR>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return created ~= nil end)
+   eq(created, 'delta')
+   -- A partial match keeps the row last: <C-p> wraps to it.
+   created = nil
+   with_mini_pick('al<C-p><CR>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return created ~= nil end)
+   eq(created, 'al')
+   -- mini.pick's match cache does not stand in for tektite's matching: no
+   -- row without a name to create, so <C-p> wraps to the last item.
+   picked = nil
+   with_mini_pick('<C-p><CR>', function() require('tektite.picker').open(opts) end, { options = { use_cache = true } })
+   vim.wait(100, function() return picked ~= nil end)
+   eq(picked, 'gamma')
+end)
+
+test('picker: mini.pick with a live source, an initial query and extra keys', function()
+   if not has_mini then
+      return io.write('     (skipped: mini.nvim is not installed)\n')
+   end
+   local picked, extra
+   local opts = {
+      title = 'live',
+      query = 'ab',
+      items = function(q, done) done(q == '' and {} or { { text = q .. '-1' }, { text = q .. '-2' } }) end,
+      on_select = function(item) picked = item.text end,
+      keys = { ['<C-f>'] = function(q) extra = q end },
+   }
+   with_mini_pick('c<C-n><CR>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return picked ~= nil end)
+   eq(picked, 'abc-2')
+   with_mini_pick('<C-f>', function() require('tektite.picker').open(opts) end)
+   vim.wait(100, function() return extra ~= nil end)
+   eq(extra, 'ab')
+   -- A key that leaves the query alone (here an unmapped one) does not leave
+   -- the picker waiting for results: `busy` is its state as it reads <CR>.
+   local busy
+   local getcharstr = vim.fn.getcharstr
+   vim.fn.getcharstr = function(...)
+      busy = (MiniPick.get_picker_state() or {}).is_busy
+      return getcharstr(...)
+   end
+   picked = nil
+   with_mini_pick('c<C-j><C-n><CR>', function() require('tektite.picker').open(opts) end)
+   vim.fn.getcharstr = getcharstr
+   vim.wait(100, function() return picked ~= nil end)
+   eq({ picked, busy }, { 'abc-2', false })
+end)
+
+test('palette: mini.pick when set up, the built-in picker on request', function()
+   if not has_mini then
+      return io.write('     (skipped: mini.nvim is not installed)\n')
+   end
+   local actions = require('tektite.actions')
+   with_mini_pick('Toggle left sidebar<CR>', actions.open_palette)
+   vim.wait(100, function() return not ws:valid(ws.explorer) end)
    eq(not ws:valid(ws.explorer), true, 'chosen action ran')
    ws:toggle_left()
-   require('tektite.config').options.palette.picker = 'builtin'
-   started = nil
+   require('mini.pick').setup()
+   require('tektite.config').options.picker = 'builtin'
    actions.open_palette()
-   eq(started, nil, 'builtin picker forced')
+   eq(MiniPick.is_picker_active(), false, 'builtin picker forced')
+   truthy(vim.bo.filetype == 'tektiteprompt', 'builtin prompt')
    vim.api.nvim_feedkeys(vim.keycode('<Esc>'), 'x', false)
    vim.wait(50)
-   require('tektite.config').options.palette.picker = 'auto'
+   require('tektite.config').options.picker = 'auto'
    _G.MiniPick = nil
 end)
 
@@ -915,6 +1029,32 @@ if vim.fn.executable('excalidraw') == 1 then
       f:close()
    end)
 end
+
+test('code fences stay visible while editing', function()
+   ws:open_note('Welcome.md')
+   local buf = vim.api.nvim_get_current_buf()
+   local win = vim.api.nvim_get_current_win()
+   local note = require('tektite.note')
+   local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+   note.set_mode(buf, 'editing')
+   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'top', '', '```lua', 'local x = 1', '```', '', 'end' })
+   vim.api.nvim_win_set_cursor(win, { 1, 0 })
+   -- No ftplugin runs under -u NONE, so start the highlighter here.
+   vim.treesitter.start(buf, 'markdown')
+   local function height()
+      vim.treesitter.get_parser(buf):parse(true)
+      vim.cmd('redraw!')
+      return vim.api.nvim_win_text_height(win, {}).all
+   end
+   eq(height(), 7, 'editing: both fences shown')
+   note.set_mode(buf, 'reading')
+   eq(height(), 5, 'reading: both fences hidden')
+   note.set_mode(buf, 'editing')
+   eq(height(), 7, 'editing again')
+   vim.api.nvim_buf_set_lines(buf, 0, -1, false, before)
+   vim.cmd('silent! write')
+   note.set_mode(buf, 'reading')
+end)
 
 io.write(string.format('\n%d passed, %d failed\n', passes, failures))
 vim.fn.delete(vault_dir, 'rf')

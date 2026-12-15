@@ -118,10 +118,13 @@ function M.render(ws)
    local lines, marks, rows = {}, {}, {}
    local cur_line
 
+   local guides = config.options.explorer.indent_guides
+
    local function add(text, row, hls)
       lines[#lines + 1] = text
       rows[#lines] = row
-      for _, h in ipairs(hls or {}) do
+      -- hls may have a nil first entry (no guide at the top level).
+      for _, h in pairs(hls or {}) do
          marks[#marks + 1] = { #lines - 1, h[1], h[2], h[3] }
       end
    end
@@ -130,12 +133,14 @@ function M.render(ws)
       local n = nodes[rel]
       local dirs = vim.deepcopy(n.dirs)
       table.sort(dirs, function(a, b) return a:lower() < b:lower() end)
-      local indent = string.rep('  ', depth)
+      -- One guide per level, under the fold marker of each open ancestor.
+      local indent = string.rep(guides and '│ ' or '  ', depth)
+      local guide_hl = guides and depth > 0 and { 0, #indent, 'TektiteIndentGuide' } or nil
       for _, d in ipairs(dirs) do
          local open = e.filter ~= nil or e.expanded[d]
          local marker = open and '▼ ' or '▶ '
          local label = util.basename(d)
-         local hls = { { #indent, #indent + #marker, 'TektiteMarker' } }
+         local hls = { guide_hl, { #indent, #indent + #marker, 'TektiteMarker' } }
          local prefix = indent .. marker
          local icon, icon_hl = icons.dir(d)
          if icon then
@@ -162,16 +167,21 @@ function M.render(ws)
       for _, item in ipairs(files) do
          local f = item.f
          local marker, marker_hl = icons.file(f.rel)
+         -- An icon sits under its sibling folders' icons, past the fold
+         -- marker column; without icons the dot takes that column.
+         local pad = indent
          if marker then
+            pad = pad .. '  '
             marker = marker .. ' '
          else
             marker, marker_hl = f.ext == 'md' and '· ' or '◦ ', 'TektiteMarker'
          end
-         local text = indent .. marker .. item.label
+         local text = pad .. marker .. item.label
          local group = f.rel == current and 'TektiteCurrent' or (f.ext == 'md' and 'TektiteNote' or 'TektiteAttachment')
          add(text, { kind = 'file', rel = f.rel, depth = depth }, {
-            { #indent, #indent + #marker, marker_hl },
-            { #indent + #marker, #text, group },
+            guide_hl,
+            { #pad, #pad + #marker, marker_hl },
+            { #pad + #marker, #text, group },
          })
          if f.rel == current then
             cur_line = #lines

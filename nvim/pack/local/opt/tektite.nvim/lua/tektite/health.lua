@@ -15,6 +15,16 @@ function M.check()
    else
       h.info('rg (ripgrep) not found: vault search uses a slower Lua search')
    end
+   if _G.MiniPick then
+      h.ok('mini.pick is set up: pickers open in it')
+   else
+      h.info("mini.pick is not set up: pickers use tektite's own")
+   end
+   if pcall(require, 'mini.fuzzy') then
+      h.ok('mini.fuzzy found: used for fuzzy matching')
+   else
+      h.info('mini.fuzzy not found: fuzzy matching uses matchfuzzypos()')
+   end
 
    h.start('tektite: Excalidraw previews')
    local opts = require('tektite.config').options.excalidraw

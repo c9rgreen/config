@@ -19,7 +19,7 @@ copy Emeraldian's own editor; Neovim does the editing:
 | `[[` completion | Note names, aliases and attachments. After `#`, the headings of that note |
 | Rename rewrites links | `<leader>R`, or `r` in the explorer, also for folders. Wikilinks and Markdown links are rewritten |
 | Quick switcher, find in note, vault search | `<leader>ff`, `<leader>/` (press `<C-f>` there to search the vault), `<leader>fg` (ripgrep) |
-| Command palette | `<leader>p`, which lists every action and its keys. Uses mini.pick when it is set up |
+| Command palette | `<leader>p`, which lists every action and its keys |
 | Insert date / time | `<leader>id` / `<leader>it`, or `<C-g>d` / `<C-g>t` in Insert mode. Formats from `.obsidian/templates.json`, else `YYYY-MM-DD` / `HH:mm` |
 | Daily note | `<leader>d`. Folder, format and template come from `.obsidian/daily-notes.json` |
 | Graph and local graph | `<leader>g` / `<leader>G`. Force-directed layout drawn in braille, with mouse support |
@@ -40,6 +40,12 @@ own.
 - Neovim 0.11 or later. The tests run on 0.12.
 - Optional: `rg` (ripgrep) for vault search. Without it, a slower Lua search
   is used.
+- Optional: [mini.pick](https://github.com/nvim-mini/mini.pick) and
+  [mini.fuzzy](https://github.com/nvim-mini/mini.fuzzy). Every picker
+  (switcher, search, find in note, tags, links, palette, vaults) opens in
+  mini.pick once `require('mini.pick').setup()` has run, and matches with
+  mini.fuzzy when mini.nvim is installed. Without them tektite uses its own
+  picker.
 - Optional: [mini.icons](https://github.com/nvim-mini/mini.icons) for file and
   folder icons in the explorer, pickers, side panel and tabs. They appear on
   their own once `require('mini.icons').setup()` has run.
@@ -155,14 +161,15 @@ require('tektite').setup({
   wrap = true,
   hints = true,             -- key hints in the sidebar statuslines
   icons = 'auto',           -- mini.icons file/folder icons when it is set up; true | false
-  explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true },
+  explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true, indent_guides = true },
   panel = { enabled = true, width = 40, views = { 'outline', 'backlinks', 'tags', 'links' }, default = 'outline' },
   daily = { folder = nil, format = nil, template = nil },  -- nil: read .obsidian/daily-notes.json
   new_note_location = nil,  -- nil: .obsidian/app.json newFileLocation; or 'root' | 'current' | 'folder/path'
   trash = nil,              -- nil: .obsidian/app.json trashOption; or 'system' | 'local' | 'none'
-  palette = { picker = 'auto' },  -- 'auto': mini.pick when set up; 'mini' | 'builtin'
+  picker = 'auto',          -- 'auto': every picker opens in mini.pick when it is set up; 'mini' | 'builtin'
   render = {
     enabled = true, math = true, rule = true,
+    code_fences = true,     -- keep ``` fences visible while editing; reading mode hides them
     heading = '§',          -- drawn for each #; or one symbol per level { '§', '¶', ... }; false hides it
     link_icons = true,      -- mini.icons glyph before links (needs icons)
     tasks = 'auto',         -- checkbox icons: 'auto' | 'nerd' | 'unicode' | { [box] = { symbol, hl, strike } }

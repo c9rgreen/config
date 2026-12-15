@@ -32,10 +32,14 @@ function M.apply_window(win, buf)
 end
 
 function M.set_mode(buf, mode)
+   local changed = vim.b[buf].tektite_mode ~= mode
    vim.b[buf].tektite_mode = mode
    vim.bo[buf].modifiable = mode == 'editing'
    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
       M.apply_window(win, buf)
+   end
+   if changed then
+      require('tektite.render').mode_changed(buf)
    end
    require('tektite.render').refresh(buf)
    -- A drawing file shows its preview in reading mode only.

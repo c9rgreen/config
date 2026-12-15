@@ -43,6 +43,7 @@ M.defaults = {
       -- modified | created | name, each _asc or _desc. Folders stay alphabetical.
       sort = 'modified_desc',
       show_attachments = true, -- list non-markdown files too
+      indent_guides = true, -- draw a line down each open folder's contents
    },
 
    panel = {
@@ -70,14 +71,16 @@ M.defaults = {
    -- 'system' | 'local' (the vault's .trash folder) | 'none' (delete).
    trash = nil,
 
-   palette = {
-      picker = 'auto', -- 'auto' (mini.pick when set up), 'mini' or 'builtin'
-   },
+   -- What the pickers (switcher, search, palette, ...) open in: 'auto' uses
+   -- mini.pick when require('mini.pick').setup() has run, 'mini' also warns
+   -- when it has not, and 'builtin' keeps tektite's own picker.
+   picker = 'auto',
 
    render = {
       enabled = true, -- link, tag, task, bullet, heading and callout decorations
       math = true, -- $...$ to Unicode in reading mode
       rule = true, -- --- as a full-width line in reading mode
+      code_fences = true, -- keep ``` fences visible while editing (hidden when reading)
       -- Heading marker: a one-cell symbol drawn for each # (## shows as §§),
       -- a list with one symbol per level ({ '§', '¶', ... }), or false to
       -- hide the marker. The raw #s come back on the cursor line in editing.

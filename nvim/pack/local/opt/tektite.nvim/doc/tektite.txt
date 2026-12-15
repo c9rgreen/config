@@ -151,8 +151,10 @@ Graph                                                 *tektite-mappings-graph*
   q  <Esc>            Back to the note
 
 Picker                                               *tektite-mappings-picker*
-tektite's own picker: switcher, search, find in note, vaults, and the
-palette when mini.pick is not used. Insert and Normal mode.
+tektite's own picker, used when mini.pick is not (see "picker" under
+|tektite-config|). Insert and Normal mode. In mini.pick its own keys apply
+(|MiniPick-actions|); <CR> and the split, vsplit and tab page keys open the
+note in the workspace, and <C-f> in "find in note" searches all notes.
 
   <CR>                Open
   <C-v> <C-s> <C-t>   Open in vsplit / split / tab page
@@ -183,6 +185,8 @@ the vault's open notes as tabs (click to switch, middle-click to close), and
 shows the mode, word count and backlink count on the right.
 
 The explorer lists the vault's notes and folders, sorted by "explorer.sort".
+A folder's contents are indented under it, with a guide line down each open
+folder ("explorer.indent_guides", highlight TektiteIndentGuide).
 The side panel shows one of the Outline, Backlinks, Tags and Links views.
 Keys: |tektite-mappings-explorer|, |tektite-mappings-panel|.
 
@@ -353,9 +357,15 @@ mini.icons appear in the explorer, pickers, side panel and tabs once
 `require('mini.icons').setup()` has run. true also warns when it has not;
 false turns them off.
 
-Palette: "palette.picker" = 'auto' (the default) opens the command palette
-in mini.pick when `require('mini.pick').setup()` has run, else in tektite's
-own picker. 'mini' or 'builtin' choose one.
+Pickers: "picker" = 'auto' (the default) opens every picker (switcher,
+search, find in note, tags, links, palette, vaults) in mini.pick when
+`require('mini.pick').setup()` has run, else in tektite's own picker. 'mini'
+also warns when mini.pick is not set up; 'builtin' always uses tektite's
+own. Fuzzy matching uses mini.fuzzy when mini.nvim is installed.
+
+Code fences: Neovim hides the ``` lines of a code block when 'conceallevel'
+is set. With "render.code_fences" (the default) they stay visible in editing
+mode and are hidden in reading mode only; false leaves Neovim's behaviour.
 
 Headings: "render.heading" is the one-cell symbol drawn for each # ('§').
 A list gives one symbol per level, e.g. { '§', '¶', '·' }; false hides the

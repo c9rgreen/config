@@ -10,6 +10,7 @@ local groups = {
    TektiteAttachment = 'Comment',
    TektiteCurrent = 'Title',
    TektiteMarker = 'NonText',
+   TektiteIndentGuide = 'NonText',
    TektiteLink = '@markup.link.label',
    TektiteLinkUnresolved = 'Comment',
    TektiteTag = '@markup.link',

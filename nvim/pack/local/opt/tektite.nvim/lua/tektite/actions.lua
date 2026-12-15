@@ -42,10 +42,10 @@ function M.open_switcher()
       local name = util.stem(f.rel)
       local folder = util.dirname_rel(f.rel)
       local text = name .. (folder ~= '' and ('  ' .. folder) or '')
-      items[#items + 1] = { text = text, rel = f.rel, name = name, icon = icons.item_file(f.rel), hl = { { #name, #text, 'Comment' } } }
+      items[#items + 1] = { text = text, rel = f.rel, path = f.path, name = name, icon = icons.item_file(f.rel), hl = { { #name, #text, 'Comment' } } }
       for _, a in ipairs(f.note and f.note.aliases or {}) do
          local t = a .. '  → ' .. name
-         items[#items + 1] = { text = t, rel = f.rel, name = a, icon = icons.item_file(f.rel), hl = { { #a, #t, 'Comment' } } }
+         items[#items + 1] = { text = t, rel = f.rel, path = f.path, name = a, icon = icons.item_file(f.rel), hl = { { #a, #t, 'Comment' } } }
       end
    end
    if config.options.explorer.show_attachments then
@@ -54,7 +54,7 @@ function M.open_switcher()
             local text = util.basename(rel)
             local folder = util.dirname_rel(rel)
             text = text .. (folder ~= '' and ('  ' .. folder) or '')
-            items[#items + 1] = { text = text, rel = rel, name = util.basename(rel), icon = icons.item_file(rel), hl = { { 0, #text, 'TektiteAttachment' } } }
+            items[#items + 1] = { text = text, rel = rel, path = f.path, name = util.basename(rel), icon = icons.item_file(rel), hl = { { 0, #text, 'TektiteAttachment' } } }
          end
       end
    end
@@ -111,6 +111,7 @@ function M.open_search(query)
             text = display,
             icon = icons.item_file(file),
             rel = file,
+            path = vault:path(file),
             lnum = tonumber(lnum),
             col = tonumber(col),
             hl = { { 0, #name, 'TektiteLink' }, { #name, #name + 1 + #lnum, 'Comment' } },
@@ -130,7 +131,7 @@ function M.open_search(query)
                if picker.smartcase_find(line, q) then
                   local name = util.stem(f.rel)
                   local display = name .. ':' .. lnum .. '  ' .. vim.trim(line)
-                  out[#out + 1] = { text = display, rel = f.rel, lnum = lnum, icon = icons.item_file(f.rel), hl = { { 0, #name, 'TektiteLink' } } }
+                  out[#out + 1] = { text = display, rel = f.rel, path = f.path, lnum = lnum, icon = icons.item_file(f.rel), hl = { { 0, #name, 'TektiteLink' } } }
                end
             end
          end
@@ -160,7 +161,7 @@ function M.find_in_note()
    for i, l in ipairs(lines) do
       if vim.trim(l) ~= '' then
          local prefix = string.format('%4d  ', i)
-         items[#items + 1] = { text = prefix .. l, lnum = i, hl = { { 0, #prefix, 'LineNr' } } }
+         items[#items + 1] = { text = prefix .. l, bufnr = buf, lnum = i, hl = { { 0, #prefix, 'LineNr' } } }
       end
    end
    picker.open({
@@ -189,7 +190,7 @@ function M.search_tag(tag)
       if t == tag or vim.startswith(t, tag .. '/') then
          for rel in pairs(entry.notes) do
             local name = util.stem(rel)
-            items[#items + 1] = { text = name .. '  #' .. t, rel = rel, icon = icons.item_file(rel), hl = { { #name, #name + 3 + #t, 'TektiteTag' } } }
+            items[#items + 1] = { text = name .. '  #' .. t, rel = rel, path = w.vault:path(rel), icon = icons.item_file(rel), hl = { { #name, #name + 3 + #t, 'TektiteTag' } } }
          end
       end
    end
@@ -226,22 +227,6 @@ function M.open_vaults()
       items = items,
       on_select = function(item) ws_mod().open(item.path) end,
    })
-end
-
--- The palette's picker: mini.pick when it is set up (palette.picker =
--- 'auto' or 'mini'), else tektite's own.
-local function use_mini_pick()
-   local want = config.options.palette.picker
-   if want == 'builtin' then
-      return false
-   end
-   if _G.MiniPick then
-      return true
-   end
-   if want == 'mini' then
-      util.warn("palette.picker = 'mini' but mini.pick is not set up; using the built-in picker")
-   end
-   return false
 end
 
 -- Today's date or the time now, in the configured format (see
@@ -283,7 +268,7 @@ function M.open_palette()
       if a.palette ~= false then
          local keys = M.keys_for(name)
          local text = a.desc .. (keys ~= '' and ('  ' .. keys) or '')
-         items[#items + 1] = { text = text, action = name, desc_len = #a.desc, hl = { { #a.desc, #text, 'Comment' } } }
+         items[#items + 1] = { text = text, action = name, hl = { { #a.desc, #text, 'Comment' } } }
       end
    end
    local origin = vim.api.nvim_get_current_win()
@@ -292,31 +277,6 @@ function M.open_palette()
          vim.api.nvim_set_current_win(origin)
       end
       M.run(item.action)
-   end
-   if use_mini_pick() then
-      local ns = vim.api.nvim_create_namespace('tektite.palette')
-      MiniPick.start({
-         source = {
-            name = 'Tektite',
-            items = items,
-            show = function(buf, shown, query)
-               MiniPick.default_show(buf, shown, query)
-               vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-               for i, item in ipairs(shown) do
-                  if type(item) == 'table' and #item.text > item.desc_len then
-                     pcall(vim.api.nvim_buf_set_extmark, buf, ns, i - 1, item.desc_len, {
-                        end_col = #item.text, hl_group = 'Comment', priority = 150,
-                     })
-                  end
-               end
-            end,
-            -- Run after the picker has closed, back in the note window.
-            choose = function(item)
-               vim.schedule(function() run(item) end)
-            end,
-         },
-      })
-      return
    end
    picker.open({
       title = 'Command palette',
@@ -333,7 +293,7 @@ function M.insert_link()
       local name = util.stem(f.rel)
       local folder = util.dirname_rel(f.rel)
       local text = name .. (folder ~= '' and ('  ' .. folder) or '')
-      items[#items + 1] = { text = text, rel = f.rel, name = name, icon = icons.item_file(f.rel), hl = { { #name, #text, 'Comment' } } }
+      items[#items + 1] = { text = text, rel = f.rel, path = f.path, name = name, icon = icons.item_file(f.rel), hl = { { #name, #text, 'Comment' } } }
    end
    local function insert(link)
       vim.api.nvim_set_current_win(win)
