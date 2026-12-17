@@ -12,7 +12,7 @@ copy Emeraldian's own editor; Neovim does the editing:
 | Emeraldian | tektite |
 | --- | --- |
 | File explorer: sort, filter, fold | Left sidebar. `s` sort, `/` live filter, `Space` fold, `H`/`L` collapse or expand all |
-| Note tabs | Winbar tabs of the vault buffers you have open. Click a tab, middle-click to close, `[b` `]b` to step. `:bd` closes a tab without changing the window layout |
+| Note tabs | Winbar tabs of the vault buffers you have open. Click a tab, middle-click to close, right-click for a menu, `[b` `]b` to step. `:bd` closes a tab without changing the window layout |
 | Side panel: Outline, Backlinks, Tags | Right sidebar with Outline, Backlinks (with context lines), Tags and Links. `<` `>` cycle the views |
 | Reading and editing modes | `<C-e>` toggles. Reading mode renders the note and is read-only. `i`/`a`/`o` start editing |
 | Wikilinks, aliases, `#heading`, `^block` | `<CR>`/`gf` follow a link. A missing note is created. Unresolved links are dimmed |
@@ -22,7 +22,8 @@ copy Emeraldian's own editor; Neovim does the editing:
 | Command palette | `<leader>p`, which lists every action and its keys |
 | Insert date / time | `<leader>id` / `<leader>it`, or `<C-g>d` / `<C-g>t` in Insert mode. Formats from `.obsidian/templates.json`, else `YYYY-MM-DD` / `HH:mm` |
 | Daily note | `<leader>d`. Folder, format and template come from `.obsidian/daily-notes.json` |
-| Graph and local graph | `<leader>g` / `<leader>G`. Force-directed layout drawn in braille, with mouse support |
+| Graph and local graph | `<leader>g` / `<leader>G`. Force-directed layout drawn in braille. Click to select, double-click to open, drag to pan, wheel to zoom, right-click for a menu |
+| Mouse | Right-click menus in the explorer, side panel, tabs, graph and on links. Middle-click opens in a vertical split. In reading mode a click follows a link or toggles a task; `<C-LeftMouse>` follows a link while editing. Click the explorer header to change the sort. The mouse's back and forward buttons jump back and forward |
 | Focus mode | `<F8>` hides the sidebars, tabs and statusline |
 | Comments, highlights, footnotes, Mermaid | `%%comments%%` hidden in reading mode and dimmed while editing; `==highlights==` coloured; footnotes as superscripts, `<CR>` jumps between a reference and its definition, `K` previews one; a label for ` ```mermaid ` blocks (the diagram is not drawn) |
 | Excalidraw drawings | `![[Drawing.excalidraw]]` embeds are drawn inline, and a drawing file shows its picture in reading mode, redrawn when the file changes. Needs the glimpse image module and `@excalidraw/cli` (see Requirements) |
@@ -111,7 +112,7 @@ Everywhere in the workspace (`keys.global`):
 | `<leader>n` / `<leader>d` / `<leader>w` | New note / daily note / save |
 | `[b` `]b` | Previous / next tab |
 | `<leader>x` / `<leader>X` | Close tab / reopen closed tab |
-| `<M-Left>` `<M-Right>` | Jump back / forward |
+| `<M-Left>` `<M-Right>` `<X1Mouse>` `<X2Mouse>` | Jump back / forward |
 | `<leader>e` / `<leader>o` | Focus the explorer / side panel |
 | `<leader>k` | Next side panel view |
 | `<leader>[` / `<leader>]` | Toggle the explorer / side panel |
@@ -159,7 +160,8 @@ require('tektite').setup({
   default_mode = 'reading', -- or 'editing'
   auto_save = true,         -- save notes on BufLeave / FocusLost
   wrap = true,
-  hints = true,             -- key hints in the sidebar statuslines
+  hints = true,             -- key hints in the sidebar statuslines (clickable)
+  mouse = true,             -- right-click menus, middle-click splits, Ctrl-click and reading-mode click on links, graph dragging
   icons = 'auto',           -- mini.icons file/folder icons when it is set up; true | false
   explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true, indent_guides = true },
   panel = { enabled = true, width = 40, views = { 'outline', 'backlinks', 'tags', 'links' }, default = 'outline' },

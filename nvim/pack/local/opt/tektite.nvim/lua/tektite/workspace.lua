@@ -382,10 +382,39 @@ end
 -- Sidebar statusline: key hints for the focused pane.
 ----------------------------------------------------------------------------
 
+-- Each hint is also a click target: fn(ws, button) runs the key's action,
+-- with button 'r' for a right click.
 local hints = {
-   tektiteexplorer = { { '/', 'filter' }, { 's', 'sort' }, { '?', 'help' } },
-   tektitepanel = { { '< >', 'view' }, { 'q', 'close' }, { '?', 'help' } },
+   tektiteexplorer = {
+      { '/', 'filter', function(ws)
+         vim.api.nvim_set_current_win(ws.explorer)
+         require('tektite.explorer').filter(ws)
+      end },
+      { 's', 'sort', function(ws, button) require('tektite.explorer').cycle_sort(ws, button == 'r' and -1 or 1) end },
+      { '?', 'help', function() require('tektite.help').show('explorer') end },
+   },
+   tektitepanel = {
+      { '< >', 'view', function(ws, button) require('tektite.panel').cycle(ws, button == 'r' and -1 or 1) end },
+      { 'q', 'close', function(ws) ws:close_panel() end },
+      { '?', 'help', function() require('tektite.help').show('panel') end },
+   },
 }
+-- Click ids: the hint at hint_ids[id].
+local hint_ids = {}
+for _, list in pairs(hints) do
+   for _, h in ipairs(list) do
+      hint_ids[#hint_ids + 1] = h
+      h.id = #hint_ids
+   end
+end
+
+function _G.TektiteHintClick(id, _, button)
+   local ws = M.current()
+   local h = hint_ids[id]
+   if ws and h and (button == 'l' or button == 'r') then
+      h[3](ws, button)
+   end
+end
 
 function M.sidebar_status()
    local win = vim.g.statusline_winid
@@ -397,7 +426,7 @@ function M.sidebar_status()
    end
    local out = {}
    for _, h in ipairs(hints[ft] or {}) do
-      out[#out + 1] = '%#TektiteHintKey#' .. h[1] .. '%#TektiteHint# ' .. h[2]
+      out[#out + 1] = string.format('%%%d@v:lua.TektiteHintClick@%%#TektiteHintKey#%s%%#TektiteHint# %s%%X', h.id, h[1], h[2])
    end
    return ' ' .. table.concat(out, '  ') .. '%#TektiteHint#'
 end

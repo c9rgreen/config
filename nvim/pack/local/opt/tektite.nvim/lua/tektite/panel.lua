@@ -357,13 +357,64 @@ function M.activate(ws, how)
    end
 end
 
+-- The right-click menu for the row under the cursor.
+function M.context_menu(ws)
+   local p = pn(ws)
+   local row = p.rows[vim.api.nvim_win_get_cursor(0)[1]]
+   if not row then
+      return
+   end
+   local mouse = require('tektite.mouse')
+   local items = {}
+   if row.kind == 'heading' then
+      items[#items + 1] = { 'Jump to heading', function() M.activate(ws) end }
+   elseif row.kind == 'tag' then
+      items[#items + 1] = { p.open_tags[row.tag] and 'Collapse' or 'Expand', function() M.activate(ws) end }
+      items[#items + 1] = { 'Search #' .. row.tag, function() require('tektite.actions').search_tag(row.tag) end }
+   elseif row.kind == 'note' then
+      items[#items + 1] = { 'Open', function() M.activate(ws) end }
+      items[#items + 1] = { 'Open in vertical split', function() M.activate(ws, 'vsplit') end }
+      items[#items + 1] = { 'Open in split', function() M.activate(ws, 'split') end }
+      items[#items + 1] = '-'
+      items[#items + 1] = { 'Copy wikilink', function() mouse.copy('[[' .. ws.vault:link_text(row.rel) .. ']]') end }
+   else
+      items[#items + 1] = { 'Open', function() M.activate(ws) end }
+   end
+   mouse.popup(items)
+end
+
 function M.set_keys(ws, buf)
    local function map(lhs, fn, desc)
       vim.keymap.set('n', lhs, fn, { buffer = buf, nowait = true, desc = desc })
    end
    map('<CR>', function() M.activate(ws) end, 'Jump / open / expand tag')
    map('o', function() M.activate(ws) end, 'Jump / open / expand tag')
-   map('<2-LeftMouse>', function() M.activate(ws) end, 'Jump / open')
+   local mouse = require('tektite.mouse')
+   map('<2-LeftMouse>', function()
+      local row = pn(ws).rows[vim.api.nvim_win_get_cursor(0)[1]]
+      -- With the mouse on, the first click already toggled a tag.
+      if not (row and row.kind == 'tag' and mouse.enabled()) then
+         M.activate(ws)
+      end
+   end, 'Jump / open')
+   if mouse.enabled() then
+      -- One click opens or closes a tag, as it does a folder in the explorer.
+      map('<LeftRelease>', function()
+         local pos = mouse.over_text()
+         local row = pos and pos.winid == vim.api.nvim_get_current_win() and pn(ws).rows[pos.line]
+         if row and row.kind == 'tag' then
+            M.activate(ws)
+         end
+      end, 'Open / close tag')
+   end
+   mouse.map(buf)
+   mouse.register(buf, {
+      right = function() M.context_menu(ws) end,
+      middle = function()
+         local row = pn(ws).rows[vim.api.nvim_win_get_cursor(0)[1]]
+         M.activate(ws, row and row.kind == 'note' and 'vsplit' or nil)
+      end,
+   })
    map('<C-v>', function() M.activate(ws, 'vsplit') end, 'Open in vertical split')
    map('<C-x>', function() M.activate(ws, 'split') end, 'Open in split')
    map('>', function() M.cycle(ws, 1) end, 'Next view')

@@ -633,6 +633,47 @@ function G:open_selected()
    end
 end
 
+-- The right-click menu for the node under the mouse, or for the graph.
+function G:context_menu(pos)
+   local n = self:select_at(pos.wincol - 1, pos.line - 1)
+   local items = {}
+   if n then
+      items[#items + 1] = { 'Open', function() self:open_selected() end }
+      if n.kind == 'note' then
+         items[#items + 1] = { 'Local graph of this note', function()
+            self.root = n.rel
+            self:rebuild()
+         end }
+      end
+      items[#items + 1] = { 'Centre on this node', function() self:center() end }
+      items[#items + 1] = '-'
+   end
+   if self.root then
+      items[#items + 1] = { 'Global graph', function()
+         self.root = nil
+         self:rebuild()
+      end }
+   end
+   items[#items + 1] = { 'Fit to window', function()
+      self.auto_fit = true
+      self:fit()
+      self:render()
+   end }
+   items[#items + 1] = { (self.labels and 'Hide' or 'Show') .. ' labels', function()
+      self.labels = not self.labels
+      self:render()
+   end }
+   items[#items + 1] = { (self.unresolved and 'Hide' or 'Show') .. ' unresolved links', function()
+      self.unresolved = not self.unresolved
+      self:rebuild()
+   end }
+   items[#items + 1] = { (self.tags and 'Hide' or 'Show') .. ' tags', function()
+      self.tags = not self.tags
+      self:rebuild()
+   end }
+   require('tektite.mouse').popup(items)
+end
+
 function G:close()
    self:stop()
    if self:win_ok() then
@@ -695,6 +736,8 @@ function G:set_keys()
    map('-', function() self:zoom_by(0.8) end, 'Zoom out')
    map('<ScrollWheelUp>', function() self:zoom_by(1.15) end, 'Zoom in')
    map('<ScrollWheelDown>', function() self:zoom_by(1 / 1.15) end, 'Zoom out')
+   map('<ScrollWheelLeft>', function() self:pan(-0.2, 0) end, 'Pan left')
+   map('<ScrollWheelRight>', function() self:pan(0.2, 0) end, 'Pan right')
    map('f', function()
       self.auto_fit = true
       self:fit()
@@ -743,18 +786,58 @@ function G:set_keys()
    end, 'Switch global / local graph')
    map('<CR>', function() self:open_selected() end, 'Open selected')
    map('o', function() self:open_selected() end, 'Open selected')
+   local mouse = require('tektite.mouse')
+   -- A click outside the graph's text (another window, the tabs) does what
+   -- it would anywhere else.
+   local function in_graph()
+      local pos = mouse.over_text()
+      return pos and pos.winid == self.win and pos or nil
+   end
+   local function pass(key)
+      vim.api.nvim_feedkeys(vim.keycode(key), 'n', false)
+   end
    map('<LeftMouse>', function()
-      local pos = vim.fn.getmousepos()
-      if pos.winid == self.win then
-         self:select_at(pos.wincol - 1, pos.line - 1)
+      local pos = in_graph()
+      if not pos then
+         return pass('<LeftMouse>')
       end
+      self:select_at(pos.wincol - 1, pos.line - 1)
+      self.drag = mouse.enabled() and { col = pos.screencol, row = pos.screenrow } or nil
    end, 'Select node')
-   map('<2-LeftMouse>', function()
+   -- Dragging pans: the graph follows the mouse.
+   map('<LeftDrag>', function()
+      if not self.drag then
+         return pass('<LeftDrag>')
+      end
       local pos = vim.fn.getmousepos()
-      if pos.winid == self.win and self:select_at(pos.wincol - 1, pos.line - 1) then
+      local dx, dy = pos.screencol - self.drag.col, pos.screenrow - self.drag.row
+      if dx ~= 0 or dy ~= 0 then
+         self.drag = { col = pos.screencol, row = pos.screenrow }
+         self.auto_fit = false
+         self.cam.x = self.cam.x - dx * 2 / self.cam.zoom
+         self.cam.y = self.cam.y - dy * 4 / self.cam.zoom
+         self:render()
+      end
+   end, 'Pan')
+   map('<LeftRelease>', function()
+      if not self.drag then
+         return pass('<LeftRelease>')
+      end
+      self.drag = nil
+   end, 'End pan')
+   map('<2-LeftMouse>', function()
+      local pos = in_graph()
+      if not pos then
+         return pass('<2-LeftMouse>')
+      end
+      if self:select_at(pos.wincol - 1, pos.line - 1) then
          self:open_selected()
       end
    end, 'Open node')
+   mouse.map(buf)
+   mouse.register(buf, {
+      right = function(pos) self:context_menu(pos) end,
+   })
    map('q', function() self:close() end, 'Back to the note')
    map('<Esc>', function() self:close() end, 'Back to the note')
    map('?', function() require('tektite.help').show('graph') end, 'Help')

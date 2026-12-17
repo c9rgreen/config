@@ -216,6 +216,49 @@ function M.rename_prompt(ws, rel)
    end)
 end
 
+-- Move a file into folder `dir` ('' is the vault root), keeping its name.
+function M.move_to(ws, rel, dir)
+   dir = util.clean_rel(vim.trim(dir or ''))
+   local new_rel = (dir ~= '' and (dir .. '/') or '') .. util.basename(rel)
+   if new_rel == rel then
+      return
+   end
+   local ok, links, notes = M.move(ws, { [rel] = new_rel })
+   if ok then
+      util.notify(string.format('Moved to %s; updated %d link%s in %d note%s', new_rel, links, links == 1 and '' or 's', notes, notes == 1 and '' or 's'))
+   end
+   return ok and new_rel
+end
+
+-- Pick a folder and move the note there. A query that names no folder
+-- offers to create it.
+function M.move_prompt(ws, rel)
+   rel = rel or ws:current_rel()
+   if not rel or not ws.vault.files[rel] then
+      util.warn('No note to move')
+      return
+   end
+   local icons = require('tektite.icons')
+   local here = util.dirname_rel(rel)
+   local dirs = vim.tbl_keys(ws.vault.dirs)
+   table.sort(dirs, function(a, b) return a:lower() < b:lower() end)
+   table.insert(dirs, 1, '')
+   local items = {}
+   for _, d in ipairs(dirs) do
+      if d ~= here then
+         local text = d == '' and '/' or d
+         items[#items + 1] = { text = text, name = d, dir = d, icon = icons.item_dir(ws.vault:path(d)) }
+      end
+   end
+   require('tektite.picker').open({
+      title = 'Move ' .. util.basename(rel) .. ' to folder',
+      items = items,
+      create_label = 'New folder',
+      on_select = function(item) M.move_to(ws, rel, item.dir) end,
+      on_create = function(query) M.move_to(ws, rel, query) end,
+   })
+end
+
 function M.rename_folder_prompt(ws, dir)
    vim.ui.input({ prompt = 'Rename folder to: ', default = dir }, function(name)
       if not name or vim.trim(name) == '' or name == dir then

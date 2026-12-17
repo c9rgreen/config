@@ -4,6 +4,7 @@ local util = require('tektite.util')
 local config = require('tektite.config')
 local icons = require('tektite.icons')
 local state = require('tektite.state')
+local mouse = require('tektite.mouse')
 
 local M = {}
 
@@ -209,7 +210,8 @@ function M.render(ws)
       if e.filter then
          title = title .. '  /' .. e.filter:gsub('%%', '%%%%')
       end
-      vim.wo[ws.explorer].winbar = '%#TektitePanelTitle#' .. title
+      -- The whole header is a click target that changes the sort.
+      vim.wo[ws.explorer].winbar = string.format('%%%d@v:lua.TektiteExplorerSortClick@%%#TektitePanelTitle#%s%%X', ws.explorer, title)
       -- Keep the current note in view when the explorer is not focused.
       if cur_line and vim.api.nvim_get_current_win() ~= ws.explorer then
          pcall(vim.api.nvim_win_set_cursor, ws.explorer, { cur_line, 0 })
@@ -318,7 +320,8 @@ function M.set_all(ws, open)
    M.render(ws)
 end
 
-function M.cycle_sort(ws)
+-- Step through the sort orders: forward by default, back when `step` is -1.
+function M.cycle_sort(ws, step)
    local e = ex(ws)
    local idx = 1
    for i, s in ipairs(sorts) do
@@ -326,10 +329,19 @@ function M.cycle_sort(ws)
          idx = i
       end
    end
-   e.sort = sorts[idx % #sorts + 1]
+   e.sort = sorts[(idx - 1 + (step or 1)) % #sorts + 1]
    state.set(ws.vault.root, 'sort', e.sort)
    M.render(ws)
    util.notify('Explorer sorted by ' .. sort_labels[e.sort])
+end
+
+-- Winbar click: left click steps the sort forward, right click back. `win`
+-- is the explorer window, as a click may not focus it.
+function _G.TektiteExplorerSortClick(win, _, button)
+   local ws = require('tektite.workspace').for_win(win)
+   if ws and (button == 'l' or button == 'r') then
+      M.cycle_sort(ws, button == 'r' and -1 or 1)
+   end
 end
 
 -- Live filter by name: the tree narrows as you type.
@@ -421,6 +433,77 @@ function M.new_folder(ws)
    end)
 end
 
+local function copy_path(row)
+   if row and row.rel then
+      mouse.copy(row.rel)
+   end
+end
+
+local function copy_link(ws, row)
+   if row and row.kind == 'file' then
+      mouse.copy('[[' .. ws.vault:link_text(row.rel) .. ']]')
+   end
+end
+
+local function open_system(ws, row)
+   if row and row.rel then
+      vim.ui.open(ws.vault:path(row.rel))
+   end
+end
+
+-- Show `rel` in the explorer: open its folders, then put the cursor on it.
+function M.reveal(ws, rel)
+   local e = ex(ws)
+   e.filter = nil
+   local dir = util.dirname_rel(rel)
+   while dir ~= '' do
+      e.expanded[dir] = true
+      dir = util.dirname_rel(dir)
+   end
+   save_expanded(ws)
+   ws:open_explorer(true)
+   M.render(ws)
+   goto_rel(ws, rel)
+end
+
+-- The right-click menu for the row under the cursor.
+function M.context_menu(ws)
+   local row = row_at_cursor(ws)
+   local ops = require('tektite.ops')
+   local items = {}
+   local function add(label, fn)
+      items[#items + 1] = label == '-' and '-' or { label, fn }
+   end
+   if row and row.kind == 'file' then
+      add('Open', function() open_file(ws, row.rel) end)
+      add('Open in vertical split', function() open_file(ws, row.rel, 'vsplit') end)
+      add('Open in split', function() open_file(ws, row.rel, 'split') end)
+      add('Open in tab page', function() open_file(ws, row.rel, 'tab') end)
+      add('-')
+      add('Rename…', function() ops.rename_prompt(ws, row.rel) end)
+      add('Move to folder…', function() ops.move_prompt(ws, row.rel) end)
+      add('Delete', function() ops.delete(ws, row.rel) end)
+      add('-')
+      add('Copy path', function() copy_path(row) end)
+      add('Copy wikilink', function() copy_link(ws, row) end)
+      add('Open with system app', function() open_system(ws, row) end)
+      add('-')
+   elseif row and row.kind == 'dir' then
+      add(ex(ws).expanded[row.rel] and 'Collapse' or 'Expand', function() M.activate(ws) end)
+      add('Rename…', function() ops.rename_folder_prompt(ws, row.rel) end)
+      add('-')
+      add('Copy path', function() copy_path(row) end)
+      add('Open with system app', function() open_system(ws, row) end)
+      add('-')
+   end
+   add('New note here', function() M.new_note(ws) end)
+   add('New folder here', function() M.new_folder(ws) end)
+   add('-')
+   add('Expand all', function() M.set_all(ws, true) end)
+   add('Collapse all', function() M.set_all(ws, false) end)
+   mouse.popup(items)
+end
+
 function M.set_keys(ws, buf)
    local function map(lhs, fn, desc)
       vim.keymap.set('n', lhs, fn, { buffer = buf, nowait = true, desc = desc })
@@ -435,11 +518,24 @@ function M.set_keys(ws, buf)
       end
    end, 'Open note')
    map('<LeftRelease>', function()
-      local row = row_at_cursor(ws)
+      -- Not after a click on the header, which changes the sort.
+      local row = mouse.over_text() and row_at_cursor(ws)
       if row and row.kind == 'dir' then
          M.activate(ws)
       end
    end, 'Toggle folder')
+   mouse.map(buf)
+   mouse.register(buf, {
+      right = function() M.context_menu(ws) end,
+      middle = function()
+         local row = row_at_cursor(ws)
+         if row and row.kind == 'file' then
+            M.activate(ws, 'vsplit')
+         elseif row and row.kind == 'dir' then
+            M.activate(ws)
+         end
+      end,
+   })
    map('l', function() M.expand(ws) end, 'Expand folder / open note')
    map('h', function() M.collapse(ws) end, 'Collapse folder')
    map('<Space>', function()
@@ -472,29 +568,9 @@ function M.set_keys(ws, buf)
          ops.delete(ws, row.rel)
       end
    end, 'Delete (to trash)')
-   map('y', function()
-      local row = row_at_cursor(ws)
-      if row and row.rel then
-         vim.fn.setreg('+', row.rel)
-         vim.fn.setreg('"', row.rel)
-         util.notify('Copied ' .. row.rel)
-      end
-   end, 'Copy path')
-   map('Y', function()
-      local row = row_at_cursor(ws)
-      if row and row.kind == 'file' then
-         local link = '[[' .. ws.vault:link_text(row.rel) .. ']]'
-         vim.fn.setreg('+', link)
-         vim.fn.setreg('"', link)
-         util.notify('Copied ' .. link)
-      end
-   end, 'Copy wikilink')
-   map('O', function()
-      local row = row_at_cursor(ws)
-      if row and row.rel then
-         vim.ui.open(ws.vault:path(row.rel))
-      end
-   end, 'Open with system app')
+   map('y', function() copy_path(row_at_cursor(ws)) end, 'Copy path')
+   map('Y', function() copy_link(ws, row_at_cursor(ws)) end, 'Copy wikilink')
+   map('O', function() open_system(ws, row_at_cursor(ws)) end, 'Open with system app')
    map('R', function() require('tektite.actions').run('refresh') end, 'Reload vault')
    map('q', function() ws:close_explorer() end, 'Close explorer')
    map('<Tab>', function() ws:cycle_pane(1) end, 'Next pane')

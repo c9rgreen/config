@@ -85,7 +85,25 @@ function M.winbar()
    return table.concat(out, '%#TektiteTabFill#') .. '%#TektiteTabFill#%<%=%#TektiteStatus# ' .. status .. ' '
 end
 
--- Click handler for the winbar tabs.
+-- The right-click menu of a tab.
+function M.context_menu(ws, buf)
+   local mouse = require('tektite.mouse')
+   local rel = ws.vault:rel(vim.api.nvim_buf_get_name(buf))
+   local items = {
+      { 'Close', function() M.close(ws, buf) end },
+      { 'Close others', function() M.close_others(ws, buf) end },
+   }
+   if rel then
+      items[#items + 1] = '-'
+      items[#items + 1] = { 'Reveal in explorer', function() require('tektite.explorer').reveal(ws, rel) end }
+      items[#items + 1] = { 'Copy path', function() mouse.copy(rel) end }
+      items[#items + 1] = { 'Copy wikilink', function() mouse.copy('[[' .. ws.vault:link_text(rel) .. ']]') end }
+   end
+   mouse.popup(items)
+end
+
+-- Click handler for the winbar tabs: left switches, middle closes, right
+-- opens the tab's menu.
 function _G.TektiteTabClick(buf, _, button)
    local ws = ws_mod().current()
    if not ws or not vim.api.nvim_buf_is_valid(buf) then
@@ -93,6 +111,10 @@ function _G.TektiteTabClick(buf, _, button)
    end
    if button == 'm' then
       M.close(ws, buf)
+   elseif button == 'r' then
+      if require('tektite.mouse').enabled() then
+         M.context_menu(ws, buf)
+      end
    else
       local win = ws:main_win()
       vim.api.nvim_set_current_win(win)
@@ -145,6 +167,18 @@ function M.close(ws, buf)
    end
    M.swap_out(ws, buf)
    pcall(vim.api.nvim_buf_delete, buf, { force = true })
+end
+
+-- Close every tab but `keep`, showing it.
+function M.close_others(ws, keep)
+   local win = ws:main_win()
+   vim.api.nvim_set_current_win(win)
+   vim.api.nvim_win_set_buf(win, keep)
+   for _, b in ipairs(M.list(ws)) do
+      if b ~= keep then
+         M.close(ws, b)
+      end
+   end
 end
 
 -- The tab to show in place of buf: its right neighbour, else its left one.

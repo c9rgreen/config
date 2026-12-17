@@ -60,6 +60,7 @@ Notes, explorer, side panel and graph.
   <leader>x           close_tab             Close tab
   <leader>X           reopen_closed_tab     Reopen closed tab
   <M-Left> <M-Right>  back/forward          Jump back / forward
+  <X1Mouse> <X2Mouse> back/forward          (the mouse's back / forward)
 
   <leader>e           focus_explorer        Focus the explorer
   <leader>o           focus_panel           Focus the side panel
@@ -87,6 +88,13 @@ Normal mode.
   <leader>D           delete_note           Delete note
   <leader>O           open_in_obsidian      Open this note in Obsidian
 
+Mouse in notes (fixed; "mouse" = false turns these off)
+  click               In reading mode: follow a link, footnote, tag or URL;
+                      toggle a task checkbox
+  <C-LeftMouse>       Follow a link
+  middle-click        Open a link in a vertical split
+  right-click         On a link or tag, a menu; elsewhere Neovim's menu
+
 Insert mode in notes ("keys.insert")                 *tektite-mappings-insert*
 
   <C-g>d              insert_date           Type the date
@@ -113,6 +121,10 @@ Explorer                                           *tektite-mappings-explorer*
   L  H                Expand / collapse all folders
   /                   Filter by name (<Esc> clears)
   s                   Cycle sort: modified, created, name
+                      (or click the header; right-click goes back)
+  right-click         Menu: open (in a split), rename, move, delete, copy,
+                      new note or folder, expand / collapse all
+  middle-click        Open in a vertical split (a folder: toggle)
   a  A                New note / folder here
   r                   Rename note or folder, updating links
   d                   Delete note (to the trash)
@@ -127,6 +139,9 @@ Explorer                                           *tektite-mappings-explorer*
 Side panel                                            *tektite-mappings-panel*
 
   <CR>  o  dbl-click  Jump to heading, open note or expand tag
+  click               Expand / collapse a tag
+  middle-click        Open the note in a vertical split
+  right-click         Menu: open, open in a split, copy wikilink
   >  <                Next / previous view
   1 2 3 4             Outline, Backlinks, Tags, Links
   <C-v> <C-x>         Open in vsplit / split
@@ -138,6 +153,8 @@ Graph                                                 *tektite-mappings-graph*
 
   h j k l             Pan
   +  =  -  wheel      Zoom in / out
+  drag  wheel left/right   Pan
+  right-click         Menu: open, local graph, centre, fit, toggles
   f                   Fit to the window
   <Tab>  <S-Tab>      Next / previous node
   arrow keys          Nearest node in that direction
@@ -181,7 +198,8 @@ Emeraldian preset                               *tektite-mappings-emeraldian*
 
 Each vault opens in its own tab page: the explorer on the left, notes in the
 middle and the side panel on the right. The winbar of the note window lists
-the vault's open notes as tabs (click to switch, middle-click to close), and
+the vault's open notes as tabs (click to switch, middle-click to close,
+right-click for a menu: close, close others, reveal in the explorer, copy), and
 shows the mode, word count and backlink count on the right.
 
 The explorer lists the vault's notes and folders, sorted by "explorer.sort".
@@ -298,6 +316,8 @@ or from the palette. Default keys: |tektite-mappings|.
   daily_note            Today's daily note
   save                  Save note
   rename_note           Rename note, updating links
+  move_note             Move note to a folder picked from a list,
+                        updating links (type a new name to create one)
   delete_note           Delete note
   toggle_mode           Toggle reading / editing
   follow_link           Follow the link under the cursor
@@ -356,6 +376,11 @@ Icons: with "icons" = 'auto' (the default), file and folder icons from
 mini.icons appear in the explorer, pickers, side panel and tabs once
 `require('mini.icons').setup()` has run. true also warns when it has not;
 false turns them off.
+
+Mouse: "mouse" = false keeps only Neovim's own mouse behavior and the
+single and double clicks in the sidebars and graph: no menus, middle-click,
+Ctrl-click, reading-mode click or graph dragging. The key hints in the
+sidebar statuslines can be clicked too.
 
 Pickers: "picker" = 'auto' (the default) opens every picker (switcher,
 search, find in note, tags, links, palette, vaults) in mini.pick when

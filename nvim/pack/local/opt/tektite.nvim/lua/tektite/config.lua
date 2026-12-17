@@ -32,6 +32,11 @@ M.defaults = {
    -- Show key hints in the sidebar statuslines.
    hints = true,
 
+   -- Mouse actions beyond Neovim's own: right-click menus, middle-click to
+   -- open in a split, Ctrl-click to follow a link, a click in reading mode
+   -- to follow a link or toggle a task, and dragging to pan the graph.
+   mouse = true,
+
    -- File and folder icons from mini.icons: 'auto' uses them when
    -- require('mini.icons').setup() has run; true also warns when it has
    -- not; false turns them off.
@@ -142,6 +147,8 @@ M.defaults = {
          [']b'] = 'next_tab',
          ['<M-Left>'] = 'back',
          ['<M-Right>'] = 'forward',
+         ['<X1Mouse>'] = 'back',
+         ['<X2Mouse>'] = 'forward',
       },
 
       -- In note buffers only (normal mode).

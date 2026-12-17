@@ -384,6 +384,7 @@ M.list = {
    next_tab = { desc = 'Next tab', fn = function() require('tektite.tabs').step(ws(), 1) end },
    previous_tab = { desc = 'Previous tab', fn = function() require('tektite.tabs').step(ws(), -1) end },
    rename_note = { desc = 'Rename note (updates links)', fn = function() require('tektite.ops').rename_prompt(ws()) end },
+   move_note = { desc = 'Move note to folder (updates links)', fn = function() require('tektite.ops').move_prompt(ws()) end },
    delete_note = { desc = 'Delete note', fn = function() require('tektite.ops').delete(ws()) end },
    cycle_side_panel = { desc = 'Cycle side panel', fn = function() require('tektite.panel').cycle(ws(), 1) end },
    show_outline = { desc = 'Show outline', fn = function() require('tektite.panel').show(ws(), 'outline') end },
@@ -480,8 +481,8 @@ M.list = {
 
 M.order = {
    'open_switcher', 'open_search', 'find_in_note', 'new_note', 'daily_note', 'save',
-   'toggle_mode', 'insert_link', 'insert_date', 'insert_time', 'toggle_task', 'rename_note', 'delete_note',
-   'open_graph', 'open_local_graph', 'cycle_side_panel', 'show_outline', 'show_backlinks',
+   'toggle_mode', 'insert_link', 'insert_date', 'insert_time', 'toggle_task', 'rename_note', 'move_note',
+   'delete_note', 'open_graph', 'open_local_graph', 'cycle_side_panel', 'show_outline', 'show_backlinks',
    'show_tags', 'show_links', 'focus_explorer', 'focus_panel', 'toggle_left_sidebar',
    'toggle_right_sidebar', 'toggle_focus_mode', 'close_tab', 'reopen_closed_tab', 'next_tab',
    'previous_tab', 'toggle_hints', 'open_in_obsidian', 'copy_uri',

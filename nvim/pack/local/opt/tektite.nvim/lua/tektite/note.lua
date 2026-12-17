@@ -263,6 +263,65 @@ function M.follow(how)
 end
 
 ----------------------------------------------------------------------------
+-- Mouse
+----------------------------------------------------------------------------
+
+-- A left click in reading mode: on a task checkbox it toggles the task,
+-- on a link, footnote, tag or URL it follows it.
+function M.click()
+   if vim.b.tektite_mode ~= 'reading' then
+      return
+   end
+   local pos = require('tektite.mouse').over_text()
+   if not pos or pos.winid ~= vim.api.nvim_get_current_win() then
+      return
+   end
+   -- The checkbox ("- [ ]") is drawn as one icon over its first column.
+   local ind = vim.api.nvim_get_current_line():match('^(%s*)[-*+] %[.%]')
+   local col = vim.api.nvim_win_get_cursor(0)[2]
+   if ind and col >= #ind and col < #ind + 5 then
+      M.toggle_task()
+      return
+   end
+   M.follow()
+end
+
+-- Right click: a menu for the link or tag under the mouse; elsewhere
+-- Neovim's own menu.
+local function context_menu()
+   local hit = M.under_cursor()
+   local mouse = require('tektite.mouse')
+   if hit and hit.kind == 'link' then
+      local items = {
+         { 'Open link', function() M.follow() end },
+         { 'Open link in vertical split', function() M.follow('vsplit') end },
+         { 'Open link in split', function() M.follow('split') end },
+      }
+      if hit.link.target ~= '' then
+         items[#items + 1] = '-'
+         items[#items + 1] = { 'Copy link target', function() mouse.copy(hit.link.target) end }
+      end
+      mouse.popup(items)
+   elseif hit and hit.kind == 'tag' then
+      mouse.popup({ { 'Search #' .. hit.tag, function() M.follow() end } })
+   else
+      return false
+   end
+end
+
+require('tektite.mouse').register_notes({
+   right = context_menu,
+   middle = function()
+      local hit = M.under_cursor()
+      if not (hit and hit.kind == 'link') then
+         return false
+      end
+      M.follow('vsplit')
+   end,
+   ctrl = function() M.follow() end,
+})
+
+----------------------------------------------------------------------------
 -- Editing helpers
 ----------------------------------------------------------------------------
 
@@ -521,6 +580,12 @@ function M.attach(buf, vault)
          end
          vim.api.nvim_feedkeys((vim.v.count > 0 and tostring(vim.v.count) or '') .. k, 'ni', false)
       end, { buffer = buf, desc = 'Edit (leaves reading mode)' })
+   end
+
+   local mouse = require('tektite.mouse')
+   mouse.map(buf)
+   if mouse.enabled() then
+      vim.keymap.set('n', '<LeftRelease>', M.click, { buffer = buf, desc = 'Follow link / toggle task (reading)' })
    end
 
    local ed = opts.editing

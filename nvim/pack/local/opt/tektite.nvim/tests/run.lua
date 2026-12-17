@@ -382,6 +382,29 @@ test('render: comments, highlights, footnotes, mermaid', function()
    vim.api.nvim_buf_delete(buf, { force = true })
 end)
 
+test('explorer: clicking the header cycles the sort', function()
+   local explorer = require('tektite.explorer')
+   explorer.render(ws)
+   local bar = vim.wo[ws.explorer].winbar
+   local win = tonumber(bar:match('^%%(%d+)@v:lua%.TektiteExplorerSortClick@'))
+   eq(win, ws.explorer, bar)
+   local before = ws.ex.sort
+   local sorts = explorer.sorts
+   local idx = vim.fn.index(sorts, before) + 1
+   _G.TektiteExplorerSortClick(win, 1, 'l')
+   eq(ws.ex.sort, sorts[idx % #sorts + 1])
+   _G.TektiteExplorerSortClick(win, 1, 'r')
+   eq(ws.ex.sort, before)
+   _G.TektiteExplorerSortClick(win, 1, 'r')
+   eq(ws.ex.sort, sorts[(idx - 2) % #sorts + 1])
+   _G.TektiteExplorerSortClick(win, 1, 'm')
+   eq(ws.ex.sort, sorts[(idx - 2) % #sorts + 1], 'middle click ignored')
+   _G.TektiteExplorerSortClick(win, 1, 'l')
+   eq(ws.ex.sort, before)
+   local text = vim.api.nvim_eval_statusline(vim.wo[ws.explorer].winbar, { winid = ws.explorer, use_winbar = true }).str
+   truthy(text:find('modified', 1, true), text)
+end)
+
 test('explorer: nested rows are indented under a guide', function()
    local explorer = require('tektite.explorer')
    local e = ws.ex
@@ -680,6 +703,31 @@ test('ops: rename rewrites links', function()
    local roadmap = io.open(vault_dir .. '/Projects/Roadmap.md'):read('*a')
    truthy(roadmap:find('[[Thoughts]]', 1, true), roadmap)
 end)
+
+test('ops: move_to moves a note and rewrites links', function()
+   local ops = require('tektite.ops')
+   eq(ops.move_to(ws, 'Projects/Roadmap.md', ''), 'Roadmap.md')
+   local text = io.open(vault_dir .. '/Welcome.md'):read('*a')
+   truthy(text:find('[[Roadmap|the plan]]', 1, true), text)
+   eq(ops.move_to(ws, 'Roadmap.md', 'Archive/Old'), 'Archive/Old/Roadmap.md')
+   truthy(ws.vault.dirs['Archive/Old'])
+   text = io.open(vault_dir .. '/Welcome.md'):read('*a')
+   -- A bare name stays bare while it is unique.
+   truthy(text:find('[[Roadmap|the plan]]', 1, true), text)
+   eq(ops.move_to(ws, 'Archive/Old/Roadmap.md', 'Projects'), 'Projects/Roadmap.md')
+   eq(ops.move_to(ws, 'Projects/Roadmap.md', 'Projects'), nil)
+end)
+
+if has_mini then
+   test('ops: move_note picks a folder in mini.pick', function()
+      ws:open_note('Projects/Roadmap.md')
+      with_mini_pick('Archive<CR>', function() require('tektite.actions').run('move_note') end)
+      vim.wait(200, function() return ws.vault.files['Archive/Roadmap.md'] ~= nil end)
+      truthy(ws.vault.files['Archive/Roadmap.md'], 'not moved')
+      eq(vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':h:t'), 'Archive')
+      require('tektite.ops').move_to(ws, 'Archive/Roadmap.md', 'Projects')
+   end)
+end
 
 test('daily: creates note in folder', function()
    require('tektite.actions').run('daily_note')
@@ -1029,6 +1077,219 @@ if vim.fn.executable('excalidraw') == 1 then
       f:close()
    end)
 end
+
+-- Capture context menus instead of showing them.
+local function capture_menu(fn)
+   local mouse = require('tektite.mouse')
+   local orig = mouse.popup
+   local got
+   mouse.popup = function(items) got = items end
+   local ok, err = pcall(fn)
+   mouse.popup = orig
+   if not ok then
+      error(err, 0)
+   end
+   return got or {}
+end
+local function labels(items)
+   return vim.tbl_map(function(i) return i == '-' and '-' or i[1] end, items)
+end
+local function pick(items, label)
+   for _, i in ipairs(items) do
+      if i ~= '-' and i[1] == label then
+         return i[2]
+      end
+   end
+   error('no menu item ' .. label .. ' in ' .. vim.inspect(labels(items)))
+end
+-- Pretend the mouse is over `win` at buffer line `line`.
+local function with_mouse(pos, fn)
+   local mouse = require('tektite.mouse')
+   local orig_over, orig_pos = mouse.over_text, vim.fn.getmousepos
+   mouse.over_text = function() return pos end
+   vim.fn.getmousepos = function() return pos or { winid = 0, line = 0 } end
+   local ok, err = pcall(fn)
+   mouse.over_text, vim.fn.getmousepos = orig_over, orig_pos
+   if not ok then
+      error(err, 0)
+   end
+end
+local function mapped(lhs)
+   return vim.fn.maparg(lhs, 'n', false, true).callback
+end
+
+test('mouse: menu definition and run', function()
+   local mouse = require('tektite.mouse')
+   local ran
+   mouse.define({ { 'Open in split', function() ran = 'split' end }, '-', { 'A.b & c|d', function() ran = 'odd' end } })
+   local m = vim.fn.menu_get(']Tektite')[1]
+   eq(#m.submenus, 3, vim.inspect(m))
+   eq(m.submenus[1].name, 'Open in split')
+   mouse.run(3)
+   eq(ran, 'odd')
+   mouse.run(1)
+   eq(ran, 'split')
+end)
+
+test('mouse: explorer menu, reveal, header click', function()
+   local explorer = require('tektite.explorer')
+   ws:open_explorer(true)
+   explorer.render(ws)
+   local function row_of(rel)
+      for l, r in pairs(ws.ex.rows) do
+         if r.rel == rel then
+            return l
+         end
+      end
+   end
+   vim.api.nvim_win_set_cursor(ws.explorer, { row_of('Welcome.md'), 0 })
+   local items = capture_menu(function() explorer.context_menu(ws) end)
+   truthy(vim.tbl_contains(labels(items), 'Open in vertical split'), vim.inspect(labels(items)))
+   pick(items, 'Copy wikilink')()
+   eq(vim.fn.getreg('"'), '[[Welcome]]')
+   vim.api.nvim_win_set_cursor(ws.explorer, { row_of('Projects'), 0 })
+   items = capture_menu(function() explorer.context_menu(ws) end)
+   eq(labels(items)[1], 'Expand')
+   pick(items, 'Expand')()
+   truthy(ws.ex.expanded['Projects'], 'expanded from the menu')
+   -- A release after a header click leaves the folder alone.
+   vim.api.nvim_win_set_cursor(ws.explorer, { row_of('Projects'), 0 })
+   with_mouse(nil, mapped('<LeftRelease>'))
+   truthy(ws.ex.expanded['Projects'], 'header click did not fold')
+   with_mouse({ winid = ws.explorer, line = row_of('Projects') }, mapped('<LeftRelease>'))
+   truthy(not ws.ex.expanded['Projects'], 'click folded')
+   vim.api.nvim_set_current_win(ws:main_win())
+   local nested
+   for rel in pairs(ws.vault.files) do
+      nested = nested or (rel:match('^Projects/.+%.md$') and rel)
+   end
+   explorer.reveal(ws, nested)
+   eq(vim.api.nvim_get_current_win(), ws.explorer)
+   eq(ws.ex.rows[vim.api.nvim_win_get_cursor(0)[1]].rel, nested)
+   ws.ex.expanded['Projects'] = nil
+   explorer.render(ws)
+   vim.api.nvim_set_current_win(ws:main_win())
+end)
+
+test('mouse: panel tag click and menu', function()
+   local panel = require('tektite.panel')
+   ws:open_panel(true)
+   panel.show(ws, 'tags')
+   local lnum
+   for l, r in pairs(ws.pn.rows) do
+      if r.kind == 'tag' and r.tag == 'tag/sub' then
+         lnum = l
+      end
+   end
+   truthy(lnum, 'tag row')
+   vim.api.nvim_set_current_win(ws.panel)
+   vim.api.nvim_win_set_cursor(ws.panel, { lnum, 0 })
+   with_mouse({ winid = ws.panel, line = lnum }, mapped('<LeftRelease>'))
+   truthy(ws.pn.open_tags['tag/sub'], 'opened by a click')
+   local items = capture_menu(function() panel.context_menu(ws) end)
+   eq(labels(items), { 'Collapse', 'Search #tag/sub' })
+   pick(items, 'Collapse')()
+   truthy(not ws.pn.open_tags['tag/sub'], 'closed from the menu')
+   panel.show(ws, 'outline')
+   vim.api.nvim_set_current_win(ws:main_win())
+end)
+
+test('mouse: reading-mode click, link menu', function()
+   local note = require('tektite.note')
+   local mouse = require('tektite.mouse')
+   ws:open_note('Welcome.md')
+   local buf = vim.api.nvim_get_current_buf()
+   local win = vim.api.nvim_get_current_win()
+   note.set_mode(buf, 'reading')
+   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+   local task, link
+   for i, l in ipairs(lines) do
+      task = task or (l == '- [ ] task one' and i)
+      link = link or (l:match('^See %[%[') and i)
+   end
+   -- A click on the checkbox toggles the task; on the text it does not.
+   vim.api.nvim_win_set_cursor(win, { task, 0 })
+   with_mouse({ winid = win, line = task }, note.click)
+   eq(vim.api.nvim_buf_get_lines(buf, task - 1, task, false)[1], '- [x] task one')
+   vim.api.nvim_win_set_cursor(win, { task, 8 })
+   with_mouse({ winid = win, line = task }, note.click)
+   eq(vim.api.nvim_buf_get_lines(buf, task - 1, task, false)[1], '- [x] task one')
+   vim.api.nvim_win_set_cursor(win, { task, 0 })
+   with_mouse({ winid = win, line = task }, note.click)
+   eq(vim.api.nvim_buf_get_lines(buf, task - 1, task, false)[1], '- [ ] task one')
+   -- The link menu, and no menu off a link.
+   local target = lines[link]:match('^See %[%[([^%]|#]+)')
+   local col = 6
+   vim.api.nvim_win_set_cursor(win, { link, col })
+   local handlers = mouse.handlers(buf)
+   local items = capture_menu(function() handlers.right() end)
+   eq(labels(items), { 'Open link', 'Open link in vertical split', 'Open link in split', '-', 'Copy link target' })
+   vim.api.nvim_win_set_cursor(win, { link, 0 })
+   local declined
+   capture_menu(function() declined = handlers.right() end)
+   eq(declined, false)
+   -- Editing mode: a click only places the cursor.
+   note.set_mode(buf, 'editing')
+   vim.api.nvim_win_set_cursor(win, { link, col })
+   with_mouse({ winid = win, line = link }, note.click)
+   eq(vim.api.nvim_get_current_buf(), buf)
+   note.set_mode(buf, 'reading')
+   with_mouse({ winid = win, line = link }, note.click)
+   eq(vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ':t:r'), target)
+   vim.bo[buf].modified = false
+end)
+
+test('mouse: tab menu, close others', function()
+   local tabs = require('tektite.tabs')
+   ws:open_note('Projects/Plan.md')
+   ws:open_note('Welcome.md')
+   local keep = vim.api.nvim_get_current_buf()
+   local items = capture_menu(function() _G.TektiteTabClick(keep, 1, 'r') end)
+   eq(labels(items), { 'Close', 'Close others', '-', 'Reveal in explorer', 'Copy path', 'Copy wikilink' })
+   truthy(#tabs.list(ws) > 1, 'several tabs')
+   pick(items, 'Close others')()
+   eq(tabs.list(ws), { keep })
+end)
+
+test('mouse: sidebar hints are clickable', function()
+   local W = require('tektite.workspace')
+   vim.g.statusline_winid = ws.explorer
+   local bar = W.sidebar_status()
+   local id = tonumber(bar:match('%%(%d+)@v:lua%.TektiteHintClick@%%#TektiteHintKey#s%%'))
+   truthy(id, bar)
+   local before = ws.ex.sort
+   _G.TektiteHintClick(id, 1, 'l')
+   truthy(ws.ex.sort ~= before, 'sorted')
+   _G.TektiteHintClick(id, 1, 'r')
+   eq(ws.ex.sort, before)
+end)
+
+test('mouse: graph menu and drag', function()
+   local graph = require('tektite.graph').open(ws)
+   for _ = 1, 200 do
+      if not graph:step() then
+         break
+      end
+   end
+   graph:fit()
+   graph:render()
+   local node = graph.by_id['Welcome.md']
+   truthy(node.cx, 'drawn')
+   local items = capture_menu(function() graph:context_menu({ wincol = node.cx + 1, line = node.cy + 1 }) end)
+   truthy(vim.tbl_contains(labels(items), 'Local graph of this note'), vim.inspect(labels(items)))
+   pick(items, 'Local graph of this note')()
+   eq(graph.root, 'Welcome.md')
+   items = capture_menu(function() graph:context_menu({ wincol = 1, line = 1 }) end)
+   truthy(vim.tbl_contains(labels(items), 'Global graph'), vim.inspect(labels(items)))
+   local x, zoom = graph.cam.x, graph.cam.zoom
+   local pos = { winid = graph.win, line = 1, wincol = 1, screenrow = 5, screencol = 10 }
+   with_mouse(pos, mapped('<LeftMouse>'))
+   with_mouse(vim.tbl_extend('force', pos, { screencol = 14 }), mapped('<LeftDrag>'))
+   eq(graph.cam.x, x - 4 * 2 / zoom)
+   with_mouse(pos, mapped('<LeftRelease>'))
+   eq(graph.drag, nil)
+   graph:close()
+end)
 
 test('code fences stay visible while editing', function()
    ws:open_note('Welcome.md')
