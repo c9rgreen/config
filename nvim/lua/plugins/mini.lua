@@ -166,11 +166,41 @@ require('mini.statuscolumn').setup()
 local PL_BRANCH = '\u{e0a0}'
 local PL_LINE   = '\u{e0a1}'
 local PL_COL    = '\u{e0a3}'
+local PL_LOCK   = '\u{e0a2}'
 local SEP_L     = '\u{e0b0}'
 local SEP_R     = '\u{e0b2}'
 
+-- Leader feedback: mini.clue runs the whole <Leader> query inside its trigger
+-- mapping and keeps the state private, so reach its helper table through an
+-- upvalue. Its query ends when a mapping runs, on <Esc>, or on an unmapped key;
+-- it has no timeout. Without the table the middle never turns blue.
+local clue_h = (function()
+   for i = 1, 100 do
+      local name, value = debug.getupvalue(MiniClue.setup, i)
+      if name == nil then return end
+      if name == 'H' and type(value) == 'table' and value.state then return value end
+   end
+end)()
+
+local function leader_pending()
+   local trigger = clue_h and clue_h.state.trigger
+   return trigger ~= nil and trigger.keys == vim.keycode('<Leader>')
+end
+
+-- Redraw when a query starts and ends; mini.clue blocks in getcharstr() between them.
+if clue_h then
+   for _, fn in ipairs({ 'state_set', 'state_reset' }) do
+      local orig = clue_h[fn]
+      clue_h[fn] = function(...)
+         orig(...)
+         vim.cmd.redrawstatus()
+      end
+   end
+end
+
 -- mini's default layout plus powerline wedges, markers and a Timewarrior section.
 -- Plain strings pass through combine_groups() as-is, so each wedge sets its own highlight.
+-- While a <Leader> query is pending the middle uses the blue *Leader groups.
 require('mini.statusline').setup({
    content = {
       active = function()
@@ -180,6 +210,11 @@ require('mini.statusline').setup({
          local diagnostics   = MiniStatusline.section_diagnostics({ trunc_width = 75 })
          local lsp           = MiniStatusline.section_lsp({ trunc_width = 75 })
          local filename      = MiniStatusline.section_filename({ trunc_width = 140 })
+         -- Readonly or nonmodifiable buffers show the powerline lock in place of
+         -- %r's [RO] and %m's [-]; %m keeps only [+].
+         if vim.bo.readonly or not vim.bo.modifiable then
+            filename = filename:gsub('%%m', vim.bo.modified and '[+]' or ''):gsub('%%r', '') .. ' ' .. PL_LOCK
+         end
          local fileinfo      = MiniStatusline.section_fileinfo({ trunc_width = 120 })
          local search        = MiniStatusline.section_searchcount({ trunc_width = 75 })
          -- Time tracked today, empty when not tracking.
@@ -189,15 +224,17 @@ require('mini.statusline').setup({
             and (PL_LINE .. '%l ' .. PL_COL .. '%2v')
             or (PL_LINE .. '%l/%L ' .. PL_COL .. '%2v/%-2{virtcol("$") - 1}')
 
+         local leader = leader_pending() and 'Leader' or ''
+
          return MiniStatusline.combine_groups({
             { hl = mode_hl,                  strings = { mode } },
             '%#' .. mode_hl .. 'SepL#' .. SEP_L,
             { hl = 'MiniStatuslineDevinfo',  strings = { git, diff, diagnostics, lsp } },
-            '%#MiniStatuslineDevinfoSep#' .. SEP_L,
+            '%#MiniStatuslineDevinfoSep' .. leader .. '#' .. SEP_L,
             '%<', -- Mark general truncate point
-            { hl = 'MiniStatuslineFilename', strings = { filename } },
+            { hl = 'MiniStatuslineFilename' .. leader, strings = { filename } },
             '%=', -- End left alignment
-            '%#MiniStatuslineFileinfoSep#' .. SEP_R,
+            '%#MiniStatuslineFileinfoSep' .. leader .. '#' .. SEP_R,
             { hl = 'MiniStatuslineFileinfo', strings = { timew, fileinfo } },
             '%#' .. mode_hl .. 'SepR#' .. SEP_R,
             { hl = mode_hl,                  strings = { search, location } },
@@ -217,6 +254,16 @@ local function define_separators()
    end
    vim.api.nvim_set_hl(0, 'MiniStatuslineDevinfoSep',  { fg = bg('MiniStatuslineDevinfo'),  bg = bg('MiniStatuslineFilename') })
    vim.api.nvim_set_hl(0, 'MiniStatuslineFileinfoSep', { fg = bg('MiniStatuslineFileinfo'), bg = bg('MiniStatuslineFilename') })
+
+   -- Leader variants: the info blue (no mode uses it) with the canvas as text,
+   -- like the mode blocks. Read from groups so it follows the colorscheme.
+   local blue = vim.api.nvim_get_hl(0, { name = 'DiagnosticInfo', link = false }).fg
+   if blue == nil then return end
+   local text = bg('Normal')
+
+   vim.api.nvim_set_hl(0, 'MiniStatuslineFilenameLeader',    { fg = text, bg = blue })
+   vim.api.nvim_set_hl(0, 'MiniStatuslineDevinfoSepLeader',  { fg = bg('MiniStatuslineDevinfo'),  bg = blue })
+   vim.api.nvim_set_hl(0, 'MiniStatuslineFileinfoSepLeader', { fg = bg('MiniStatuslineFileinfo'), bg = blue })
 end
 
 -- Scheduled so it runs after colorschemes restyle the statusline groups.
