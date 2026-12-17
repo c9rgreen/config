@@ -246,21 +246,42 @@ local function to_png(path, cb)
       return cb(out)
    end
    vim.fn.mkdir(cache_dir, 'p')
-   local cmd
-   if vim.fn.executable('magick') == 1 then
-      cmd = { 'magick', path .. '[0]', out } -- [0]: first frame of gifs
-   elseif vim.fn.executable('sips') == 1 then
-      cmd = { 'sips', '-s', 'format', 'png', path, '--out', out }
-   else
-      return cb(nil, 'no image converter found (needs magick or sips)')
-   end
-   vim.system(cmd, { text = true }, function(res)
-      if res.code == 0 and vim.uv.fs_stat(out) then
-         cb(out)
-      else
-         cb(nil, vim.trim(res.stderr or ''):match('[^\n]+') or ('convert failed (' .. res.code .. ')'))
+   -- Converters to try in order, each tried when the one before it is missing
+   -- or fails. SVGs skip magick: without librsvg it falls back to its own
+   -- renderer, which can't read embedded fonts (Excalidraw exports).
+   local cmds = {}
+   local function add(exe, cmd)
+      if vim.fn.executable(exe) == 1 then
+         cmds[#cmds + 1] = cmd
       end
-   end)
+   end
+   if path:lower():match('%.svg$') then
+      add('rsvg-convert', { 'rsvg-convert', path, '-o', out })
+   else
+      add('magick', { 'magick', path .. '[0]', out }) -- [0]: first frame of gifs
+   end
+   add('sips', { 'sips', '-s', 'format', 'png', path, '--out', out })
+   if #cmds == 0 then
+      return cb(nil, path:lower():match('%.svg$')
+         and 'no image converter found (needs rsvg-convert or sips)'
+         or 'no image converter found (needs magick or sips)')
+   end
+   local first_err
+   local function try(i)
+      vim.system(cmds[i], { text = true }, function(res)
+         if res.code == 0 and vim.uv.fs_stat(out) then
+            return cb(out)
+         end
+         first_err = first_err
+            or vim.trim(res.stderr or ''):match('[^\n]+')
+            or (cmds[i][1] .. ' failed (' .. res.code .. ')')
+         if cmds[i + 1] then
+            return try(i + 1)
+         end
+         cb(nil, first_err)
+      end)
+   end
+   try(1)
 end
 
 -- cb(png|nil, err|nil, density) — density divides pixel size when computing
