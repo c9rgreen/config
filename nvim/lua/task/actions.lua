@@ -604,9 +604,10 @@ function M.open_url(t)
 end
 
 -- Switch to a context by name, or clear it with 'none', as `task context`
--- does: the choice is written to the taskrc, so the shell follows too.
+-- does: the choice is written to the taskrc (or the context taskrc), so the
+-- shell follows too.
 function M.set_context(name)
-   cli.run({ 'context', name }, function(res)
+   cli.set_context(name, function(res)
       if res.code == 0 then
          notify(name == 'none' and 'No context' or ('Context: ' .. name))
       end

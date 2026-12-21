@@ -27,12 +27,25 @@ function M.taskrc()
    return rc
 end
 
-local function build(args)
+-- The file that `task context` should write to, from the user's config (a
+-- path or a function), or nil for the taskrc itself.
+function M.context_taskrc()
+   local rc = require('task').config.context_taskrc
+   if type(rc) == 'function' then
+      rc = rc()
+   end
+   return rc
+end
+
+local function build(args, env)
    local cmd = { 'task' }
    vim.list_extend(cmd, OVERRIDES)
    vim.list_extend(cmd, args)
    local rc = M.taskrc()
-   return cmd, { text = true, env = rc and { TASKRC = vim.fn.expand(rc) } or nil }
+   if not env and rc then
+      env = { TASKRC = vim.fn.expand(rc) }
+   end
+   return cmd, { text = true, env = env }
 end
 
 -- What Taskwarrior said, stdout and stderr together. Error messages such as
@@ -44,6 +57,22 @@ end
 -- Run `task <args>` and call `cb(res)` on the main loop.
 function M.run(args, cb)
    local cmd, opts = build(args)
+   vim.system(cmd, opts, function(res)
+      vim.schedule(function() cb(res) end)
+   end)
+end
+
+-- Switch context with `task context <name>`. Taskwarrior writes the choice to
+-- TASKRC itself, never to a file it includes, so when contexts live in an
+-- included file, run with that file as TASKRC and the real data location.
+function M.set_context(name, cb)
+   local rc = M.context_taskrc()
+   if not rc then
+      return M.run({ 'context', name }, cb)
+   end
+   local data = M.lines({ '_get', 'rc.data.location' })[1]
+   local env = { TASKRC = vim.fn.expand(rc), TASKDATA = data and vim.fn.expand(data) }
+   local cmd, opts = build({ 'context', name }, env)
    vim.system(cmd, opts, function(res)
       vim.schedule(function() cb(res) end)
    end)

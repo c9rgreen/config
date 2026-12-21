@@ -84,7 +84,8 @@ Requirements:
         Without {name}, pick a context with |vim.ui.select()|. The active
         one is marked, and "none" is listed while one is active.
 
-        Taskwarrior writes the choice to the taskrc, so the shell follows
+        Taskwarrior writes the choice to the taskrc (or to
+        |task-config-context_taskrc|), so the shell follows
         it, and a context set in the shell applies here. Reports, the
         picker and printing all show the context's read filter combined
         with their own (Taskwarrior skips it for `task export`, so the
@@ -379,6 +380,17 @@ taskrc          string, function or nil
                 path. The default returns $TASKRC if it is set, otherwise
                 ~/.config/task/taskrc.{background} if that file exists. nil
                 leaves $TASKRC as it is.
+
+                                                *task-config-context_taskrc*
+context_taskrc  string, function or nil
+                The file that switching context writes `context=` to, as a
+                path or a function that returns a path. Taskwarrior only
+                writes to $TASKRC itself, so set this when contexts live in
+                a file the taskrc includes: switching runs with this file as
+                $TASKRC and the taskrc's data location, and the watcher
+                follows this file. The default returns
+                ~/.config/task/contexts.rc if that file exists. nil writes
+                to the taskrc.
 
 ==============================================================================
 13. HIGHLIGHTS                                              *task-highlights*

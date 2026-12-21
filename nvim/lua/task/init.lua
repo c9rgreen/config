@@ -46,6 +46,14 @@ M.config = {
          return path
       end
    end,
+   -- Where switching context writes `context=`: a path, or a function
+   -- returning one (nil writes to the taskrc, as `task context` does).
+   context_taskrc = function()
+      local path = vim.fn.expand('~/.config/task/contexts.rc')
+      if vim.uv.fs_stat(path) then
+         return path
+      end
+   end,
 }
 
 function M.setup(opts)

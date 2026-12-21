@@ -276,8 +276,9 @@ local function db_mtime()
    return mtime(watcher.db)
 end
 
--- The taskrc as Taskwarrior writes it on `task context`. Neovim may pick
--- another one later (the other 'background'), so this is the one watched.
+-- The file Taskwarrior writes on `task context`: the context taskrc if one
+-- is set, else the taskrc. Neovim may pick another taskrc later (the other
+-- 'background'), so this is the one watched.
 local function rc_mtime()
    return mtime(watcher.rc)
 end
@@ -313,10 +314,11 @@ local function unwatch()
    watcher = {}
 end
 
--- Refresh when the taskrc changes, as it does when the shell switches
--- context. Its directory is watched, since a rewrite may replace the file.
+-- Refresh when the taskrc (or context taskrc) changes, as it does when the
+-- shell switches context. Its directory is watched, since a rewrite may
+-- replace the file.
 local function watch_rc()
-   local rc = cli.taskrc()
+   local rc = cli.context_taskrc() or cli.taskrc()
    rc = vim.fs.normalize(vim.fn.expand(rc or '~/.taskrc'))
    if not vim.uv.fs_stat(rc) then
       return
