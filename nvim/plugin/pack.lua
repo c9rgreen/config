@@ -55,3 +55,42 @@ vim.api.nvim_create_user_command('PackList', function()
       vim.api.nvim_echo({ { line, hl } }, false, {})
    end
 end, { desc = 'List plugins managed by vim.pack' })
+
+-- Background update check on launch. vim.pack's own fetch blocks the editor,
+-- so a separate headless Nvim (with --clean, so it loads no config and reads
+-- plugin specs from the lockfile) fetches every plugin and reports which ones
+-- have a newer target revision. Nothing is applied: run :PackUpdate for that.
+local function check_updates()
+   local script = [[
+      local names = {}
+      for _, p in ipairs(vim.pack.get(nil, { offline = false })) do
+         if p.rev_to and p.rev ~= p.rev_to then names[#names + 1] = p.spec.name end
+      end
+      io.stdout:write(vim.json.encode(names))
+   ]]
+   vim.system(
+      { vim.v.progpath, '--clean', '--headless', '-c', 'lua ' .. script, '-c', 'qa!' },
+      { text = true, timeout = 120000 },
+      vim.schedule_wrap(function(res)
+         local ok, names = pcall(vim.json.decode, res.stdout or '')
+         if res.code ~= 0 or not ok or type(names) ~= 'table' then
+            return -- offline or fetch failed: stay quiet
+         end
+         if #names > 0 then
+            vim.notify(
+               ('%d plugin update%s available (:PackUpdate): %s'):format(
+                  #names, #names == 1 and '' or 's', table.concat(names, ', ')),
+               vim.log.levels.INFO
+            )
+         end
+      end)
+   )
+end
+
+if #vim.api.nvim_list_uis() > 0 then
+   vim.api.nvim_create_autocmd('VimEnter', {
+      group = vim.api.nvim_create_augroup('config_pack_check', { clear = true }),
+      once = true,
+      callback = function() vim.defer_fn(check_updates, 2000) end,
+   })
+end
