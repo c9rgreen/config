@@ -17,8 +17,15 @@ customCommands:
     output: terminal
 
   # Branch panels: review what the selected branch changed since it forked.
+  # Each panel has its own template object, so each needs its own entry.
   - key: '8'
-    context: 'localBranches,remoteBranches'
+    context: 'localBranches'
     description: 'Review branch in CodeDiff'
-    command: "nvim -c 'CodeDiff HEAD...{{.SelectedBranch.Name}}'"
+    command: "nvim -c 'CodeDiff HEAD...{{.SelectedLocalBranch.Name}}'"
+    output: terminal
+
+  - key: '8'
+    context: 'remoteBranches'
+    description: 'Review branch in CodeDiff'
+    command: "nvim -c 'CodeDiff HEAD...{{.SelectedRemoteBranch.RemoteName}}/{{.SelectedRemoteBranch.Name}}'"
     output: terminal
