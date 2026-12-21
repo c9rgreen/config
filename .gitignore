@@ -97,6 +97,8 @@ swiftpm
 
 # Taskwarrior: sync server credentials, included by taskrc.dark and taskrc.light
 task/sync.rc
+# Taskwarrior: private contexts, included by taskrc.dark and taskrc.light
+task/contexts.rc
 
 # Fly.io: local secrets
 .fly-secrets.local

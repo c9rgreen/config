@@ -11,3 +11,7 @@ include ~/.config/task/cyclotron-dark.theme
 # sync.rc with the sync.server.url, sync.server.client_id and
 # sync.encryption_secret lines, or task will refuse to start.
 include ~/.config/task/sync.rc
+
+# Contexts and the active context. Kept out of git; on a new machine create
+# contexts.rc (it may be empty), or task will refuse to start.
+include ~/.config/task/contexts.rc
