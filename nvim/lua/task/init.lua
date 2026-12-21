@@ -6,7 +6,9 @@
 --                          bare, picks one
 -- :Task print [report] [filter]  typesets a report as a PDF (needs typst);
 --                          bare, the report on screen as shown, folds and
---                          all; :TaskPrint and <leader>P do the same
+--                          all; <leader>P does the same
+-- In a report buffer, :Add, :Context and :Print are short for :Task add,
+-- :Task context and :Task print.
 -- require('task.pick').open()  picks from pending tasks with mini.pick
 --
 -- Taskwarrior stays the only store: every view is read from `task export`
@@ -23,6 +25,9 @@ M.config = {
    -- Report for a bare :Task, and for the picker.
    report = 'next',
    picker_report = 'next',
+   -- Draw the report window bar in powerline style: blocks joined by
+   -- wedges, which need a font with the powerline glyphs.
+   powerline = true,
    -- Rows in the bottom panel, the quickfix list's default.
    panel_height = 10,
    -- Refresh open reports when something else writes the task database or
@@ -85,6 +90,8 @@ function M.highlights()
    local links = {
       TaskProject = 'Title',
       TaskCount = 'Comment',
+      TaskBarLabel = 'Comment',
+      TaskBarName = 'Title',
       TaskUrgency = 'Special',
       TaskUrgencyValue = 'Comment',
       TaskTag = 'Comment',
@@ -102,6 +109,32 @@ function M.highlights()
    }
    for group, link in pairs(links) do
       vim.api.nvim_set_hl(0, group, { link = link, default = true })
+   end
+
+   -- The powerline window bar: block A for the report, block B for its
+   -- filter and the count, and the fill between them, taken from the
+   -- statusline's mode, info and filename blocks when mini.statusline
+   -- defines them, and a wedge for each boundary (the nearer block's
+   -- background as foreground over the farther one's).
+   local function get(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
+   local function block(name, fallback)
+      local hl = get(name)
+      return hl.bg and { fg = hl.fg, bg = hl.bg } or fallback
+   end
+   local a = block('MiniStatuslineModeNormal', { fg = get('Normal').bg, bg = get('Title').fg })
+   local b = block('MiniStatuslineDevinfo', { fg = get('StatusLine').fg, bg = get('StatusLine').bg })
+   local fill = block('MiniStatuslineFilename', { fg = get('Normal').fg, bg = get('CursorLine').bg })
+   local bar = {
+      TaskBarA = { fg = a.fg, bg = a.bg, bold = true },
+      TaskBarB = b,
+      TaskBarFill = fill,
+      TaskBarASep = { fg = a.bg, bg = b.bg },
+      TaskBarAEnd = { fg = a.bg, bg = fill.bg },
+      TaskBarBSep = { fg = b.bg, bg = fill.bg },
+   }
+   for group, hl in pairs(bar) do
+      hl.default = true
+      vim.api.nvim_set_hl(0, group, hl)
    end
 end
 
@@ -179,8 +212,18 @@ function M.complete_date(lead)
 end
 
 -- Completion for the add prompts, which take the same input as :Task add.
+-- input() passes the whole line before the cursor as the lead, not the
+-- word, so complete the last word and put the rest back in front of each
+-- match.
 function M.complete_input(lead, line, pos)
-   return M.complete(lead, 'Task add ' .. line, pos + #'Task add ')
+   local before = line:sub(1, pos)
+   local head, word = before:match('^(.-)(%S*)$')
+   local keep = lead == before and head or ''
+   local out = M.complete(word, 'Task add ' .. line, pos + #'Task add ')
+   for i, match in ipairs(out) do
+      out[i] = keep .. match
+   end
+   return out
 end
 
 -- Completion for the new-project prompt.

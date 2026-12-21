@@ -8,6 +8,11 @@
 -- diagnostic signs), and priority, due and urgency sit right-aligned in
 -- virtual text so descriptions stay in one column.
 --
+-- The window bar names everything that narrows the list: the report with
+-- its own filter, the active context with its read filter (or that the
+-- report ignores contexts), and the filter given to :Task, then the number
+-- of tasks shown. config.powerline draws it in powerline style.
+--
 -- Each task line carries an extmark whose id maps to the task's UUID, which
 -- is how keys find their task. Re-rendering keeps each window's cursor on
 -- the same task and its closed folds closed.
@@ -122,8 +127,61 @@ local function restore_views(buf, views, focus)
    end
 end
 
-local function render(buf, tasks, err, opts, context)
+-- Text for the window bar, with % doubled so it is not read as an item.
+local function bar_text(text)
+   return (text:gsub('%%', '%%%%'))
+end
+
+-- Powerline wedges, for the window bar when config.powerline is set.
+local SEP_L, SEP_R, SEP_THIN = '\u{e0b0}', '\u{e0b2}', '\u{e0b1}'
+
+-- The window bar of a report window (see the comment at the top). With
+-- config.powerline the report and its filter are blocks joined by wedges,
+-- as is the count, in the TaskBarA and TaskBarB colors.
+function M.winbar()
+   local s = M.state[vim.api.nvim_get_current_buf()]
+   if not s then
+      return ''
+   end
+   local powerline = require('task').config.powerline
+   local function segment(label, name, filter)
+      return '%#TaskBarLabel#' .. label .. ' %#TaskBarName#' .. bar_text(name) .. '%*'
+         .. ((filter and filter ~= '') and (' ' .. bar_text(filter)) or '')
+   end
+   local has_report_filter = s.report_filter and s.report_filter ~= ''
+   local parts = {}
+   if not powerline then
+      parts[1] = segment('report', s.report, s.report_filter)
+   end
+   if s.context then
+      parts[#parts + 1] = segment('context', s.context, s.context_read)
+   elseif s.loaded then
+      parts[#parts + 1] = segment('context', 'none')
+   end
+   if s.filter ~= '' then
+      parts[#parts + 1] = '%#TaskBarLabel#filter%* ' .. bar_text(s.filter)
+   end
+   local count = s.count and (s.count .. (s.count == 1 and ' task' or ' tasks'))
+
+   if not powerline then
+      return ' ' .. table.concat(parts, '%#TaskBarLabel#  │  %*') .. '%<%='
+         .. (count and ('%#TaskBarLabel#' .. count .. ' %*') or '')
+   end
+   local head = '%#TaskBarA# ' .. bar_text(s.report) .. ' '
+   if has_report_filter then
+      head = head .. '%#TaskBarASep#' .. SEP_L .. '%#TaskBarB# ' .. bar_text(s.report_filter)
+         .. ' %#TaskBarBSep#' .. SEP_L
+   else
+      head = head .. '%#TaskBarAEnd#' .. SEP_L
+   end
+   return head .. '%* ' .. table.concat(parts, ' %#TaskBarLabel#' .. SEP_THIN .. '%* ') .. '%<%='
+      .. (count and ('%#TaskBarBSep#' .. SEP_R .. '%#TaskBarB# ' .. count .. ' ') or '')
+end
+
+local function render(buf, tasks, err, opts, context, report_filter)
    local s = M.state[buf]
+   s.loaded, s.count = true, tasks and #tasks or nil
+   s.context_read, s.report_filter = context and context.read, report_filter
    local views = save_views(buf)
    if (context and context.name) ~= s.context then
       s.context = context and context.name
@@ -215,6 +273,7 @@ local function render(buf, tasks, err, opts, context)
    end
 
    restore_views(buf, views, opts and opts.focus)
+   vim.cmd.redrawstatus({ bang = true })
 end
 
 -- What a report buffer shows, top to bottom: its projects with their
@@ -248,12 +307,12 @@ function M.refresh(buf, opts)
    end
    s.gen = s.gen + 1
    local gen = s.gen
-   cli.export(cli.split(s.filter), s.report, function(tasks, err, context)
+   cli.export(cli.split(s.filter), s.report, function(tasks, err, context, report_filter)
       -- A newer refresh has been started, or the buffer is gone.
       if M.state[buf] ~= s or s.gen ~= gen or not vim.api.nvim_buf_is_valid(buf) then
          return
       end
-      render(buf, tasks, err, opts, context)
+      render(buf, tasks, err, opts, context, report_filter)
    end)
 end
 
@@ -577,6 +636,27 @@ local function keymaps(buf)
    map('n', '?', help, 'Show keys')
 end
 
+-- :Add, :Context and :Print in a report buffer: short for :Task add,
+-- :Task context and :Task print, with the same arguments and completion.
+local function commands(buf)
+   local function alias(name, sub, nargs, desc)
+      vim.api.nvim_buf_create_user_command(buf, name, function(cmd)
+         require('task').command(sub .. ' ' .. cmd.args, cmd.smods)
+      end, {
+         nargs = nargs,
+         desc = desc,
+         complete = function(lead, line, pos)
+            local rest = line:gsub('^%S+', '', 1)
+            local as = 'Task ' .. sub
+            return require('task').complete(lead, as .. rest, pos - #line + #as + #rest)
+         end,
+      })
+   end
+   alias('Add', 'add', '*', 'Add a task, as `task add` would, or prompt for one')
+   alias('Context', 'context', '?', 'Switch Taskwarrior context ([name|none]), or pick one')
+   alias('Print', 'print', '*', 'Print a Taskwarrior report as a PDF ([report] [filter])')
+end
+
 local function window_options(win)
    local wo = vim.wo[win][0]
    wo.foldmethod = 'expr'
@@ -588,6 +668,11 @@ local function window_options(win)
    wo.list = false
    wo.spell = false
    wo.signcolumn = 'no'
+   wo.winbar = "%{%v:lua.require'task.view'.winbar()%}"
+   -- The powerline bar's blocks need a fill of their own to stand out from.
+   if require('task').config.powerline then
+      wo.winhighlight = 'WinBar:TaskBarFill,WinBarNC:TaskBarFill'
+   end
 end
 
 -- Show `buf` in the current window, so the report gets its full height, or
@@ -628,6 +713,7 @@ local function create(report, filter)
       prev = {},
    }
    keymaps(buf)
+   commands(buf)
 
    local group = vim.api.nvim_create_augroup('task.view.' .. buf, { clear = true })
    vim.api.nvim_create_autocmd('BufWinEnter', {

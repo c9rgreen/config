@@ -91,7 +91,7 @@ end
 
 -- The active context as `cb({ name, read })`, or `cb(nil)` when none is
 -- set, with `report_off[name]` true for each report that ignores contexts
--- (report.<name>.context=0). Read from `task _show` each time, because
+-- (report.<name>.context=0), and then the whole configuration. Read from `task _show` each time, because
 -- `task context` in the shell changes it by rewriting the taskrc.
 -- Contexts from before Taskwarrior 2.6 have a single `context.<name>`
 -- filter, used here as the read filter.
@@ -112,19 +112,20 @@ function M.context(cb)
       end
       local name = conf.context
       if not name or name == '' or name == 'none' then
-         return cb(nil, off)
+         return cb(nil, off, conf)
       end
-      cb({ name = name, read = conf['context.' .. name .. '.read'] or conf['context.' .. name] or '' }, off)
+      cb({ name = name, read = conf['context.' .. name .. '.read'] or conf['context.' .. name] or '' }, off, conf)
    end)
 end
 
 -- `task <filter> export [report]`. With a report name, Taskwarrior applies
 -- that report's filter and sort order too, and the active context's read
 -- filter is added here: Taskwarrior applies it to reports, but not to
--- export. Calls `cb(tasks, nil, context)`, with the context applied (or
--- nil), or `cb(nil, message)`.
+-- export. Calls `cb(tasks, nil, context, report_filter)`, with the context
+-- applied (or nil) and the report's own filter (report.<name>.filter), or
+-- `cb(nil, message, context, report_filter)`.
 function M.export(filter, report, cb)
-   local function run(context)
+   local function run(context, report_filter)
       local args = {}
       if context and context.read ~= '' then
          -- Parenthesized, as Taskwarrior does, so an `or` on either side
@@ -146,21 +147,21 @@ function M.export(filter, report, cb)
       end
       M.run(args, function(res)
          if res.code ~= 0 then
-            return cb(nil, M.message(res))
+            return cb(nil, M.message(res), context, report_filter)
          end
          local ok, tasks = pcall(vim.json.decode, res.stdout, { luanil = { object = true, array = true } })
          if not ok or type(tasks) ~= 'table' then
-            return cb(nil, 'Could not parse task export')
+            return cb(nil, 'Could not parse task export', context, report_filter)
          end
-         cb(tasks, nil, context)
+         cb(tasks, nil, context, report_filter)
       end)
    end
    -- Without a report this is a lookup (a task by UUID), not a view.
    if not report then
       return run(nil)
    end
-   M.context(function(context, off)
-      run(not off[report] and context or nil)
+   M.context(function(context, off, conf)
+      run(not off[report] and context or nil, conf['report.' .. report .. '.filter'])
    end)
 end
 
