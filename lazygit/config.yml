@@ -1,0 +1,24 @@
+# Open the selected changes in Neovim's CodeDiff with 8. `output: terminal`
+# suspends lazygit while Neovim runs; :qa returns to it. 8 is unbound by
+# default, where D (the first choice) is the reset menu in the files panel.
+customCommands:
+  # Files panel: review the working copy (staged and unstaged changes).
+  - key: '8'
+    context: 'files'
+    description: 'Review changes in CodeDiff'
+    command: "nvim -c 'CodeDiff'"
+    output: terminal
+
+  # Commit panels: review the selected commit against its parent.
+  - key: '8'
+    context: 'commits,subCommits,reflogCommits'
+    description: 'Review commit in CodeDiff'
+    command: "nvim -c 'CodeDiff {{.SelectedCommit.Hash}}^ {{.SelectedCommit.Hash}}'"
+    output: terminal
+
+  # Branch panels: review what the selected branch changed since it forked.
+  - key: '8'
+    context: 'localBranches,remoteBranches'
+    description: 'Review branch in CodeDiff'
+    command: "nvim -c 'CodeDiff HEAD...{{.SelectedBranch.Name}}'"
+    output: terminal

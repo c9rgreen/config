@@ -15,6 +15,9 @@ end
 # there instead of in this repo. Setting it pins everything to ~/.config.
 set -gx XDG_CONFIG_HOME "$HOME/.config"
 
+# Layer the generated Cyclotron theme over lazygit's own config; later files win.
+set -gx LG_CONFIG_FILE "$XDG_CONFIG_HOME/lazygit/config.yml,$XDG_CONFIG_HOME/lazygit/cyclotron.yml"
+
 #
 # Vim keybindings
 #
@@ -102,6 +105,13 @@ end
 #
 if type -q eza
     alias ls "eza --icons --git"
+end
+
+#
+# Lazygit
+#
+if type -q lazygit
+    alias lgit lazygit
 end
 
 #

@@ -1,0 +1,62 @@
+# Cyclotron for lazygit: dark in gui.theme, light overrides in gui.lightTheme.
+# Generated from tokens/cyclotron.json in the Cyclotron repository; edit the
+# tokens and regenerate rather than editing this file.
+#
+# Merge it over your own config:
+#   LG_CONFIG_FILE="$(lazygit --print-config-dir)/config.yml,$(lazygit --print-config-dir)/cyclotron.yml"
+
+gui:
+  theme:
+    activeBorderColor:
+      - "#fd8760"
+      - bold
+    inactiveBorderColor:
+      - "#323028"
+    searchingActiveBorderColor:
+      - "#64c3bd"
+      - bold
+    optionsTextColor:
+      - "#64c3bd"
+    selectedLineBgColor:
+      - "#3a382e"
+    inactiveViewSelectedLineBgColor:
+      - "#201f19"
+    cherryPickedCommitFgColor:
+      - "#1a1813"
+    cherryPickedCommitBgColor:
+      - "#64c3bd"
+    markedBaseCommitFgColor:
+      - "#1a1813"
+    markedBaseCommitBgColor:
+      - "#c8b362"
+    unstagedChangesColor:
+      - "#fe7a6a"
+    defaultFgColor:
+      - "#cfcec3"
+  lightTheme:
+    activeBorderColor:
+      - "#b84820"
+      - bold
+    inactiveBorderColor:
+      - "#d4d1c7"
+    searchingActiveBorderColor:
+      - "#188580"
+      - bold
+    optionsTextColor:
+      - "#188580"
+    selectedLineBgColor:
+      - "#cbc8bc"
+    inactiveViewSelectedLineBgColor:
+      - "#e9e7df"
+    cherryPickedCommitFgColor:
+      - "#f2f0e8"
+    cherryPickedCommitBgColor:
+      - "#188580"
+    markedBaseCommitFgColor:
+      - "#f2f0e8"
+    markedBaseCommitBgColor:
+      - "#8a7520"
+    unstagedChangesColor:
+      - "#b83a2e"
+    defaultFgColor:
+      - "#2a2920"
