@@ -14,8 +14,9 @@ local function block_cwd(block_id)
   return (pwd:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))
 end
 
--- Define an action that opens a program in a new tab, in the focused pane's
--- working directory, and bind it to a key.
+-- Define an action that opens a program in a new pane to the right of the
+-- focused pane, in that pane's working directory, and bind it to a key. With
+-- no focused pane, the program opens in a new tab.
 local function open_program(key, spec)
   rex.action{
     name = spec.name,
@@ -23,9 +24,16 @@ local function open_program(key, spec)
     keywords = spec.keywords,
     run = function(ctx)
       local options = { command = { spec.name }, cwd = block_cwd(ctx.block_id) }
-      local _, err = rex.session.new_window{
-        layout = rex.layout.block{ flavor = terminal .. ".shell", options = options },
-      }
+      local layout = rex.layout.block{ flavor = terminal .. ".shell", options = options }
+      local _, err
+      if ctx.block_id then
+        _, err = rex.session.new_split{
+          session_id = ctx.session_id or rex.session_id, anchor_id = ctx.block_id,
+          direction = "horizontal", side = "after", focus = true, layout = layout,
+        }
+      else
+        _, err = rex.session.new_window{ layout = layout }
+      end
       if err ~= nil then error(err, 0) end
     end,
   }
