@@ -17,6 +17,10 @@ gitlab_lspconfig.setup = function(cfg)
    return setup(cfg)
 end
 
+-- Code Suggestions auto-start on FileType warns every time it finds no token,
+-- so only enable it when GitLab is configured (GITLAB_TOKEN is the env var the
+-- plugin reads). :GitLabCodeSuggestionsStart still works and prompts for one.
 require('gitlab').setup({
    statusline = { enabled = false },
+   code_suggestions = { enabled = (vim.env.GITLAB_TOKEN or '') ~= '' },
 })
