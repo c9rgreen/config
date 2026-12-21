@@ -187,6 +187,25 @@ local function leader_pending()
    return trigger ~= nil and trigger.keys == vim.keycode('<Leader>')
 end
 
+-- mini.clue adds its triggers to listed buffers only, so in the others (task
+-- reports, sidebars, scratch buffers) <Leader> would show no clues and leave
+-- the middle as it is. Give those the <Leader> trigger alone, through the
+-- same private table: their own single-key mappings, such as [ and ], must
+-- not be shadowed by the other triggers.
+if clue_h and clue_h.map_trigger then
+   vim.api.nvim_create_autocmd('BufWinEnter', {
+      group = vim.api.nvim_create_augroup('config_clue_leader', { clear = true }),
+      callback = vim.schedule_wrap(function(ev)
+         local buf = ev.buf
+         if not vim.api.nvim_buf_is_valid(buf) or vim.fn.buflisted(buf) == 1 then return end
+         if vim.g.miniclue_disable or vim.b[buf].miniclue_disable then return end
+         for _, mode in ipairs({ 'n', 'x' }) do
+            clue_h.map_trigger(buf, { mode = mode, keys = '<Leader>' })
+         end
+      end),
+   })
+end
+
 -- Redraw when a query starts and ends; mini.clue blocks in getcharstr() between them.
 if clue_h then
    for _, fn in ipairs({ 'state_set', 'state_reset' }) do
