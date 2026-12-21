@@ -4,6 +4,9 @@ hooks.location=~/.config/task/hooks
 # https://unix.stackexchange.com/questions/367151/how-to-override-warning-in-taskwarrior
 verbose=blank,footnote,label,new-id,affected,edit,special,project,sync,unwait
 
+# The next report without its limit:page, so it lists every task and scrolls.
+report.next.filter=+PENDING -WAITING
+
 # Use light colors
 include ~/.config/task/cyclotron-light.theme
 
