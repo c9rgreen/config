@@ -206,7 +206,10 @@ function M.render(ws)
    end
 
    if ws:valid(ws.explorer) then
-      local title = ' ' .. vault.name .. '  %#TektiteHint#' .. sort_labels[e.sort]
+      local bar = require('tektite.bar')
+      local name = vault.name:gsub('%%', '%%%%')
+      local title = bar.enabled() and (bar.head(name) .. '%#TektiteBarDim# ' .. sort_labels[e.sort])
+         or (' ' .. name .. '  %#TektiteHint#' .. sort_labels[e.sort])
       if e.filter then
          title = title .. '  /' .. e.filter:gsub('%%', '%%%%')
       end

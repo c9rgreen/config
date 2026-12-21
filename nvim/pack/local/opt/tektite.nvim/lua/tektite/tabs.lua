@@ -69,7 +69,8 @@ function M.winbar()
       return ''
    end
    local cur = vim.api.nvim_win_get_buf(win)
-   local out = {}
+   local bar = require('tektite.bar')
+   local out, items = {}, {}
    for _, buf in ipairs(M.list(ws)) do
       local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ':t:r')
       name = name:gsub('%%', '%%%%')
@@ -80,8 +81,12 @@ function M.winbar()
          name = icon .. ' ' .. name
       end
       out[#out + 1] = string.format('%s%%%d@v:lua.TektiteTabClick@ %s%s %%X', hl, buf, name, mark)
+      items[#items + 1] = { text = name .. mark, active = buf == cur, click = ('%%%d@v:lua.TektiteTabClick@'):format(buf) }
    end
    local status = M.status(cur, ws):gsub('%%', '%%%%')
+   if bar.enabled() then
+      return bar.tabs(items) .. '%<%=' .. (status ~= '' and bar.tail(status) or '')
+   end
    return table.concat(out, '%#TektiteTabFill#') .. '%#TektiteTabFill#%<%=%#TektiteStatus# ' .. status .. ' '
 end
 

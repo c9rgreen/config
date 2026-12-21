@@ -382,6 +382,12 @@ single and double clicks in the sidebars and graph: no menus, middle-click,
 Ctrl-click, reading-mode click or graph dragging. The key hints in the
 sidebar statuslines can be clicked too.
 
+Window bars: "powerline" = true draws the note tabs, the explorer, side
+panel and graph headers as blocks joined by powerline wedges, which need a
+font that has those glyphs. The colors are the TektiteBar* groups (A, B,
+Fill, Dim and the wedges), taken from mini.statusline's mode, info and
+filename blocks when it is set up.
+
 Pickers: "picker" = 'auto' (the default) opens every picker (switcher,
 search, find in note, tags, links, palette, vaults) in mini.pick when
 `require('mini.pick').setup()` has run, else in tektite's own picker. 'mini'

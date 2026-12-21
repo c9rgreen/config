@@ -783,6 +783,31 @@ test('tabs: close and reopen', function()
    truthy(bar:find('Welcome'), bar .. ' | ' .. vim.wo.winbar .. ' | ' .. vim.inspect(vim.tbl_map(vim.api.nvim_buf_get_name, tabs.list(ws))))
 end)
 
+test('powerline: window bars as blocks and wedges', function()
+   local opts = require('tektite.config').options
+   opts.powerline = true
+   ws:open_note('Welcome.md')
+   local function text(win)
+      return vim.api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win, use_winbar = true, maxwidth = 1000 }).str
+   end
+   local tabs = vim.wo[ws.main].winbar
+   local raw = require('tektite.tabs').winbar
+   vim.g.statusline_winid = ws.main
+   truthy(raw():find('%#TektiteBarA#', 1, true), raw())
+   truthy(raw():find('@v:lua.TektiteTabClick@', 1, true), 'tabs stay clickable')
+   truthy(text(ws.main):find('Welcome \u{e0b0}', 1, true), text(ws.main))
+   truthy(text(ws.main):find('\u{e0b2} READING', 1, true), text(ws.main))
+   truthy(text(ws.panel):find('\u{e0b0}', 1, true), text(ws.panel))
+   require('tektite.explorer').render(ws)
+   local bar = vim.wo[ws.explorer].winbar
+   eq(tonumber(bar:match('^%%(%d+)@v:lua%.TektiteExplorerSortClick@')), ws.explorer, bar)
+   truthy(text(ws.explorer):find('\u{e0b0}', 1, true), text(ws.explorer))
+   opts.powerline = false
+   require('tektite.explorer').render(ws)
+   truthy(not text(ws.main):find('\u{e0b0}', 1, true), 'plain again')
+   eq(vim.wo[ws.main].winbar, tabs)
+end)
+
 test('tabs: :bd keeps the layout', function()
    local W = require('tektite.workspace')
    local p = W._parse_bufcmd

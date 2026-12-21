@@ -63,10 +63,18 @@ function M.winbar()
    if not ws then
       return ''
    end
-   local out = {}
+   local bar = require('tektite.bar')
+   local out, items = {}, {}
    for i, view in ipairs(config.options.panel.views) do
       local hl = view == ws.panel_view and '%#TektitePanelTabActive#' or '%#TektitePanelTab#'
       out[#out + 1] = string.format('%s%%%d@v:lua.TektitePanelClick@ %s %%X', hl, i, titles[view] or view)
+      items[#items + 1] = {
+         text = titles[view] or view, active = view == ws.panel_view,
+         click = ('%%%d@v:lua.TektitePanelClick@'):format(i),
+      }
+   end
+   if bar.enabled() then
+      return bar.tabs(items)
    end
    return table.concat(out, '%#TektitePanelTab#│')
 end

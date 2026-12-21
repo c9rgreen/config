@@ -79,6 +79,34 @@ function M.setup()
    vim.api.nvim_set_hl(0, 'TektiteTaskDoneText', {
       fg = comment.fg, ctermfg = comment.ctermfg, strikethrough = true, default = true,
    })
+
+   -- The powerline window bars (tektite.bar): block A for the active tab or
+   -- title, block B for details, and the fill between them, taken from the
+   -- statusline's mode, info and filename blocks when mini.statusline
+   -- defines them. Each wedge has the nearer block's background as its
+   -- foreground over the farther one's.
+   local function get(name) return vim.api.nvim_get_hl(0, { name = name, link = false }) end
+   local function block(name, fallback)
+      local hl = get(name)
+      return hl.bg and { fg = hl.fg, bg = hl.bg } or fallback
+   end
+   local a = block('MiniStatuslineModeNormal', { fg = get('Normal').bg, bg = get('Title').fg })
+   local b = block('MiniStatuslineDevinfo', { fg = get('StatusLine').fg, bg = get('StatusLine').bg })
+   local fill = block('MiniStatuslineFilename', { fg = get('Normal').fg, bg = get('CursorLine').bg })
+   local bar = {
+      TektiteBarA = { fg = a.fg, bg = a.bg, bold = true },
+      TektiteBarB = b,
+      TektiteBarFill = fill,
+      TektiteBarDim = { fg = comment.fg, bg = fill.bg },
+      TektiteBarAStart = { fg = fill.bg, bg = a.bg },
+      TektiteBarASep = { fg = a.bg, bg = b.bg },
+      TektiteBarAEnd = { fg = a.bg, bg = fill.bg },
+      TektiteBarBSep = { fg = b.bg, bg = fill.bg },
+   }
+   for name, hl in pairs(bar) do
+      hl.default = true
+      vim.api.nvim_set_hl(0, name, hl)
+   end
 end
 
 return M

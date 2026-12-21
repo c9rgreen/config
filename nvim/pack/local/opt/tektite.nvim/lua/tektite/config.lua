@@ -32,6 +32,11 @@ M.defaults = {
    -- Show key hints in the sidebar statuslines.
    hints = true,
 
+   -- Draw the window bars (note tabs, explorer, side panel, graph) in
+   -- powerline style: blocks joined by wedges, which need a font with the
+   -- powerline glyphs.
+   powerline = false,
+
    -- Mouse actions beyond Neovim's own: right-click menus, middle-click to
    -- open in a split, Ctrl-click to follow a link, a click in reading mode
    -- to follow a link or toggle a task, and dragging to pan the graph.

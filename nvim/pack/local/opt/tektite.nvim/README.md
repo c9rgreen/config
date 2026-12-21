@@ -161,6 +161,7 @@ require('tektite').setup({
   auto_save = true,         -- save notes on BufLeave / FocusLost
   wrap = true,
   hints = true,             -- key hints in the sidebar statuslines (clickable)
+  powerline = false,        -- window bars in powerline style (needs a font with the powerline glyphs)
   mouse = true,             -- right-click menus, middle-click splits, Ctrl-click and reading-mode click on links, graph dragging
   icons = 'auto',           -- mini.icons file/folder icons when it is set up; true | false
   explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true, indent_guides = true },

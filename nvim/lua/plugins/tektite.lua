@@ -12,6 +12,7 @@ end
 require('tektite').setup({
    vault = '~/PKM', -- :Tektite with no argument outside a vault
    icons = true,
+   powerline = true, -- window bars in the statusline's powerline style
 })
 
 -- Today's daily note from anywhere; opens the PKM workspace if needed.

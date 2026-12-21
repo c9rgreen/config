@@ -469,11 +469,18 @@ function G:render()
 
    local on = function(b) return b and 'on' or 'off' end
    local title = self.root and ('Local graph: ' .. util.stem(self.root) .. ' (depth ' .. self.depth .. ')') or 'Graph'
-   local status = string.format(' %s · %d nodes · %d links', title, #self.nodes, #self.edges)
+   local counts = string.format('%d nodes · %d links', #self.nodes, #self.edges)
    if sel then
-      status = status .. ' · ' .. sel.label .. ' (' .. sel.deg .. ')'
+      counts = counts .. ' · ' .. sel.label .. ' (' .. sel.deg .. ')'
    end
+   local status = ' ' .. title .. ' · ' .. counts
    local flags = string.format('L labels %s  u unresolved %s  t tags %s  ? help ', on(self.labels), on(self.unresolved), on(self.tags))
+   local bar = require('tektite.bar')
+   if bar.enabled() then
+      vim.wo[self.win].winbar = bar.head(title:gsub('%%', '%%%%'), counts:gsub('%%', '%%%%'))
+         .. '%<%=%#TektiteBarDim#' .. flags
+      return
+   end
    vim.wo[self.win].winbar = '%#TektitePanelTitle#' .. status:gsub('%%', '%%%%') .. '%=%#TektiteHint#' .. flags
 end
 
