@@ -2,3 +2,11 @@
 [flavor]
 dark  = "cyclotron-dark"
 light = "cyclotron-light"
+
+# Draw the hovered row as a notched powerline segment, like tachline
+# --powerline. Yazi draws these two glyphs in the row's fill color on the
+# terminal's background, as tachline does. So the left end is the inverse
+# arrow (U+E0D7), which notches the fill, and the right end is a plain
+# right-pointing arrow (U+E0B0).
+[indicator]
+padding = { open = "\ue0d7", close = "\ue0b0" }
