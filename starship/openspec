@@ -1,0 +1,76 @@
+#!/bin/sh
+# The active OpenSpec change, for the starship prompt.
+#
+#   openspec git     print it only inside a git repository
+#   openspec solo    print it only outside one
+#
+# Prints the change's name, then its finished tasks, a tick once they are all
+# done, or the artifact to write next while it has no tasks, then the number
+# of other active changes:
+#
+#   add-search 3/7 +1
+#
+# and nothing outside an OpenSpec project, or in one with no active change.
+# The change is the one the working directory is inside, else the most
+# recently modified — the same text as Neovim's statusline shows
+# (nvim/lua/openspec/status.lua).
+#
+# The two modes exist because the segment opens differently beside the git
+# segment than on its own, and starship can't make one module's format depend
+# on another's presence. See [custom.openspec_git] in starship.toml.
+
+mode=$1
+max=24 # the widest a name gets before it is cut short
+
+# Look for a project before anything else: this runs on every prompt, and
+# openspec itself takes a tenth of a second to say there isn't one.
+root=$PWD
+until [ -d "$root/openspec/changes" ]; do
+   [ -n "$root" ] || exit 0
+   root=${root%/*}
+done
+
+if git rev-parse --git-dir >/dev/null 2>&1; then
+   [ "$mode" = git ] || exit 0
+else
+   [ "$mode" = solo ] || exit 0
+fi
+
+command -v openspec >/dev/null && command -v jq >/dev/null || exit 0
+
+# The change the working directory is inside, if any.
+here=${PWD#"$root/openspec/changes/"}
+[ "$here" = "$PWD" ] && here=
+here=${here%%/*}
+
+# openspec lists changes most recently modified first.
+change=$(openspec list --json 2>/dev/null | jq -r --arg here "$here" '
+   (.changes // []) as $all
+   | ($all | map(select(.name == $here))[0] // $all[0]) as $c
+   | select($c)
+   | [$c.name, $c.completedTasks // 0, $c.totalTasks // 0, ($all | length) - 1]
+   | @tsv
+' 2>/dev/null) || exit 0
+[ -n "$change" ] || exit 0
+
+IFS='	' read -r name done total others <<EOF
+$change
+EOF
+
+if [ "$total" -eq 0 ]; then
+   next=$(openspec status --change "$name" --json 2>/dev/null |
+      jq -r '[.artifacts[]? | select(.status == "ready") | .id][0] // empty' 2>/dev/null)
+   progress=${next:+→ $next}
+elif [ "$done" -ge "$total" ]; then
+   progress=✓
+else
+   progress=$done/$total
+fi
+
+if [ "${#name}" -gt "$max" ]; then
+   name=$(printf %s "$name" | cut -c "1-$((max - 1))")…
+fi
+
+printf %s "$name${progress:+ $progress}"
+[ "$others" -gt 0 ] && printf ' +%s' "$others"
+exit 0

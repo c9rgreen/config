@@ -189,7 +189,9 @@ module Prompt
   # Scenarios — throwaway directories in the states the prompt reacts to
   # ---------------------------------------------------------------------------
 
-  Scenario = Struct.new(:name, :description, :setup, :root)
+  # `root` simulates a root login; `openspec` is the text the right prompt
+  # should show for the scenario's OpenSpec change.
+  Scenario = Struct.new(:name, :description, :setup, :root, :openspec)
 
   GIT_ENV = {
     'GIT_AUTHOR_NAME' => 'Preview', 'GIT_AUTHOR_EMAIL' => 'preview@example.invalid',
@@ -208,6 +210,20 @@ module Prompt
     File.write(File.join(dir, 'README'), "hello\n")
     git(dir, 'add', 'README')
     git(dir, 'commit', '-q', '-m', 'init')
+  end
+
+  # An OpenSpec change, as the files `openspec list` reads: `tasks` is its
+  # tasks.md, or nil while the change is still being planned.
+  def self.init_change(dir, name, tasks)
+    change = File.join(dir, 'openspec', 'changes', name)
+    FileUtils.mkdir_p(change)
+    File.write(File.join(change, '.openspec.yaml'), "schema: spec-driven\n")
+    File.write(File.join(change, 'tasks.md'), tasks) if tasks
+  end
+
+  # Whether the OpenSpec segment can render at all on this machine.
+  def self.openspec?
+    %w[openspec jq].all? { |tool| system('command', '-v', tool, out: File::NULL, err: File::NULL) }
   end
 
   SCENARIOS = [
@@ -231,7 +247,15 @@ module Prompt
       init_repo(dir)
       git(dir, 'checkout', '-q', '--detach')
     end),
-    Scenario.new('root', 'logged in as root (simulated)', ->(dir) { init_repo(dir) }, true)
+    Scenario.new('root', 'logged in as root (simulated)', ->(dir) { init_repo(dir) }, true),
+    Scenario.new('change', 'OpenSpec change under way, one more active', lambda do |dir|
+      init_repo(dir)
+      init_change(dir, 'tidy-imports', nil)
+      init_change(dir, 'add-search', "- [x] 1.1 Index\n- [x] 1.2 Query\n- [ ] 1.3 Rank\n")
+    end, false, 'add-search 2/3 +1'),
+    Scenario.new('planning', 'OpenSpec change with no tasks yet, outside a git repository', lambda do |dir|
+      init_change(dir, 'add-search', nil)
+    end, false, 'add-search → proposal')
   ].freeze
 
   # ---------------------------------------------------------------------------
@@ -247,7 +271,9 @@ module Prompt
       scenario.setup.call(dir)
       config = rooted_config(config, tmp) if scenario.root
 
-      env = GIT_ENV.merge('STARSHIP_CONFIG' => config, 'STARSHIP_SHELL' => nil,
+      # XDG_CONFIG_HOME is how the config finds its scripts, HOME being a
+      # throwaway here.
+      env = GIT_ENV.merge('STARSHIP_CONFIG' => config, 'STARSHIP_SHELL' => nil, 'XDG_CONFIG_HOME' => ROOT,
                           'STARSHIP_LOG' => 'error', 'STARSHIP_CACHE' => tmp, 'PWD' => dir, 'HOME' => tmp)
       sides = [[], ['--right']].map do |extra|
         out, err, status = Open3.capture3(env, 'starship', 'prompt', '--path', dir, '--logical-path', dir,

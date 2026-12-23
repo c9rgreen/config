@@ -1,12 +1,13 @@
 # Prompt configuration — https://starship.rs/config/
 #
-# A single-line powerline bar on the left, git status on the right:
+# A single-line powerline bar on the left, git status and the active OpenSpec
+# change on the right:
 #
 #   left     cgreen  Mac  ~/.config 
-#   right      main !1
+#   right      main !1  § add-search 3/7
 #
-# where the user sits on an orange fill, the host on a grey one, git on a
-# magenta one, and the path on a full inverted fill, so the path is the
+# where the user sits on an orange fill, the host on a grey one, git and
+# OpenSpec on a magenta one, and the path on a full inverted fill, so the path is the
 # segment that stands out. Segments meet wedge to wedge, with no gaps.
 #
 #
@@ -24,9 +25,10 @@
 #   U+E0B1  the thin variant, for dividing two segments that share one fill,
 #           where U+E0B0 would be drawing that fill onto itself, invisibly.
 #   U+E0B2  opens a segment from the left. Only the right prompt needs one.
+#   U+E0B3  its thin variant, dividing the two segments of the right prompt.
 #   U+E0A0  the git branch glyph.
 #
-# All four are Private Use Area codepoints, so they show as boxes in an
+# All five are Private Use Area codepoints, so they show as boxes in an
 # editor without a powerline font — the numbers are spelled out here to keep
 # them identifiable. Terminals that draw box/powerline glyphs themselves
 # (Ghostty among them) need no patched font. (Editors without those glyphs
@@ -57,7 +59,7 @@
 #
 #   the magenta fill  `fg:purple inverted` (starship names ANSI magenta
 #                     `purple`) — the same knockout as orange. The git
-#                     segments ride it.
+#                     and OpenSpec segments ride it.
 #
 # The fills alternate in lightness, which is what lets them meet head-on.
 # Orange and the default foreground sit at nearly one lightness (as does
@@ -90,7 +92,7 @@ add_newline = true
 
 format = '$username[](fg:bright-red bg:black)$hostname[](bg:black inverted)$directory '
 
-right_format = '$git_branch$git_commit$git_status'
+right_format = '$git_branch$git_commit$git_status${custom.openspec_git}${custom.openspec_solo}'
 
 
 #
@@ -135,6 +137,15 @@ truncate_to_repo = false
 # own. All modules pad themselves on the right so a clean repo still ends
 # in background rather than in text.
 #
+# The active OpenSpec change follows git on the same fill, behind a thin
+# divider: every hue in the palette sits too near magenta's lightness to
+# meet it head-on, and the grey that could is lost against the terminal
+# background. Outside a repo there is no fill to divide, so the segment
+# opens its own — and since one module's format can't depend on whether
+# another rendered, it is two modules, of which `starship/openspec` only
+# ever fills one. Each format is one conditional group, so a module with no
+# output — both of them, outside an OpenSpec project — renders nothing.
+#
 
 [git_branch]
 only_attached = true
@@ -148,3 +159,20 @@ format = '[](fg:purple)[ $hash ]($style)'
 [git_status]
 style = 'fg:purple inverted bold'
 format = '([$all_status$ahead_behind ]($style))'
+
+[custom.openspec_git]
+description = 'The active OpenSpec change, beside the git segment'
+command = '"${XDG_CONFIG_HOME:-$HOME/.config}/starship/openspec" git'
+when = true
+# Not the login shell: fish takes several times as long to start.
+shell = ['sh']
+style = 'fg:purple inverted bold'
+format = '([](fg:purple inverted)[ § $output ]($style))'
+
+[custom.openspec_solo]
+description = 'The active OpenSpec change, outside a git repository'
+command = '"${XDG_CONFIG_HOME:-$HOME/.config}/starship/openspec" solo'
+when = true
+shell = ['sh']
+style = 'fg:purple inverted bold'
+format = '([](fg:purple)[ § $output ]($style))'

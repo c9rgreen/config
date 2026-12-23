@@ -6,8 +6,8 @@
 #   ruby ~/.config/starship/contrast_test.rb -n /dirty/     # one scenario
 #
 # The prompt is rendered for real (`starship prompt`) in throwaway
-# directories — outside a repo, clean, dirty, detached, and as root — and
-# each printed cell is resolved to the RGB the Ghostty theme would paint.
+# directories — outside a repo, clean, dirty, detached, as root, and with an
+# OpenSpec change in and out of a repo — and each printed cell is resolved to the RGB the Ghostty theme would paint.
 # Then, per WCAG 2.x:
 #
 #   text  ≥ 4.5:1   each run of text against its own fill (SC 1.4.3)
@@ -31,13 +31,17 @@ class PromptContrastTest < Minitest::Test
 
   Prompt::SCENARIOS.each do |scenario|
     define_method("test_#{scenario.name}_renders") do
+      skip 'openspec or jq is not installed' if scenario.openspec && !Prompt.openspec?
       rendering = RENDERINGS[scenario]
       refute_empty rendering.left, 'left prompt rendered nothing'
       assert_includes rendering.left.map(&:char).join, 'project', 'left prompt is missing the path'
       if scenario.name == 'plain'
         assert_empty rendering.right.reject(&:blank?), 'right prompt should vanish outside a repo'
       else
-        refute_empty rendering.right, 'right prompt rendered nothing inside a repo'
+        refute_empty rendering.right, 'right prompt rendered nothing'
+      end
+      if scenario.openspec
+        assert_includes rendering.right.map(&:char).join, "§ #{scenario.openspec} ", 'right prompt is missing the change'
       end
     end
 
