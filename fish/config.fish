@@ -10,6 +10,10 @@ if test -d /opt/homebrew/opt/rustup/bin
     fish_add_path --path /opt/homebrew/opt/rustup/bin
 end
 
+# Binaries from `cargo install`. Appended so that Homebrew's rustup proxies win
+# over the copies in here.
+fish_add_path --path --append $HOME/.cargo/bin
+
 # macOS has no default for XDG_CONFIG_HOME, so tools that only fall back to
 # ~/Library/Application Support when it's unset (e.g. lazygit) would look
 # there instead of in this repo. Setting it pins everything to ~/.config.
