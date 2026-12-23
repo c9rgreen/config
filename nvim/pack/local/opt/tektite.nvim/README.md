@@ -28,7 +28,7 @@ copy Emeraldian's own editor; Neovim does the editing:
 | Comments, highlights, footnotes, Mermaid | `%%comments%%` hidden in reading mode and dimmed while editing; `==highlights==` coloured; footnotes as superscripts, `<CR>` jumps between a reference and its definition, `K` previews one; a label for ` ```mermaid ` blocks (the diagram is not drawn) |
 | Excalidraw drawings | `![[Drawing.excalidraw]]` embeds are drawn inline, and a drawing file shows its picture in reading mode, redrawn when the file changes. Needs the glimpse image module and `@excalidraw/cli` (see Requirements) |
 | Headings, callouts, tasks, math | `§` heading markers (`##` shows as `§§`), mini.icons glyphs before links, callout icons and colours, task checkboxes with an icon per state (`[ ]` `[x]` `[/]` `[-]` `[>]` `[<]` `[!]` `[?]` `[*]`; Nerd Font glyphs with mini.icons, done and cancelled struck through), `$…$` typeset as Unicode in reading mode |
-| Themes | Your colorscheme. Every highlight group links to standard groups |
+| Themes | Your colorscheme. Highlight groups link to standard groups or take their colors from them |
 | `obsidian://` URIs, open in Obsidian | `nvim 'obsidian://open?vault=Notes&file=Idea'`, `<leader>O` opens the note in Obsidian |
 | Vim mode, `:w`, `:q` … | Neovim |
 
@@ -38,7 +38,7 @@ own.
 
 ## Requirements
 
-- Neovim 0.11 or later. The tests run on 0.12.
+- Neovim 0.11 or later. The tests run on 0.13.
 - Optional: `rg` (ripgrep) for vault search. Without it, a slower Lua search
   is used.
 - Optional: [mini.pick](https://github.com/nvim-mini/mini.pick) and
@@ -77,7 +77,7 @@ require('tektite').setup()
 ## Use
 
 ```vim
-:Tektite                 " vault containing the cwd, else Obsidian's last vault
+:Tektite                 " vault containing the cwd, else the `vault` option, else Obsidian's last vault
 :Tektite ~/Notes         " a vault folder
 :Tektite ~/Notes/Plan.md " a note, opened in the vault that contains it
 :Tektite Notes           " a vault by the name Obsidian knows it by
@@ -156,7 +156,7 @@ These are the defaults. Pass only what you want to change:
 
 ```lua
 require('tektite').setup({
-  vault = nil,              -- fallback vault path
+  vault = nil,              -- vault to open when the cwd is not in one; nil: Obsidian's last vault
   default_mode = 'reading', -- or 'editing'
   auto_save = true,         -- save notes on BufLeave / FocusLost
   wrap = true,
@@ -167,6 +167,8 @@ require('tektite').setup({
   explorer = { enabled = true, width = 30, sort = 'modified_desc', show_attachments = true, indent_guides = true },
   panel = { enabled = true, width = 40, views = { 'outline', 'backlinks', 'tags', 'links' }, default = 'outline' },
   daily = { folder = nil, format = nil, template = nil },  -- nil: read .obsidian/daily-notes.json
+  ignore = { '.git', '.obsidian', '.trash', 'node_modules' },  -- names to skip, besides dot-folders; see :h tektite-ignore
+  ignore_non_vault = { 'target', 'dist', 'build', 'vendor' },  -- also skipped outside an Obsidian vault, as is its .gitignore
   new_note_location = nil,  -- nil: .obsidian/app.json newFileLocation; or 'root' | 'current' | 'folder/path'
   trash = nil,              -- nil: .obsidian/app.json trashOption; or 'system' | 'local' | 'none'
   picker = 'auto',          -- 'auto': every picker opens in mini.pick when it is set up; 'mini' | 'builtin'

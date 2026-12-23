@@ -17,8 +17,9 @@ CONTENTS                                                    *tektite*
 
 *:Tektite* [vault | note | name]
     Open the workspace. With no argument: the vault containing the cwd
-    (a folder with .obsidian/), else the vault Obsidian last had open,
-    else the cwd. A note path opens that note in the vault containing it.
+    (a folder with .obsidian/), else the "vault" option, else the vault
+    Obsidian last had open, else the cwd. A note path opens that note in the
+    vault containing it.
 
 :Tektite note {name}      Open a note by name, creating it if missing.
 :Tektite search [text]    Search the contents of every note.
@@ -372,6 +373,21 @@ name (|tektite-actions|). Your entries are added to the defaults
 the preset. The keys of the sidebars, graph and picker are fixed; the
 "editing" options turn off the editing helpers.
 
+Vault: "vault" is the folder that :Tektite opens when it gets no argument and
+the cwd is not inside a vault. nil (the default) uses the vault that Obsidian
+last had open.
+
+                                                            *tektite-ignore*
+Ignored files: these are left out of the explorer, links, search and graph:
+- Files and folders whose name starts with a dot.
+- Names in "ignore": .git, .obsidian, .trash and node_modules by default.
+- Obsidian's own excluded files (userIgnoreFilters in .obsidian/app.json).
+  Only plain paths work, not regular expressions.
+- In a folder that is not an Obsidian vault, also the names in
+  "ignore_non_vault" (target, dist, build and vendor by default) and the
+  entries of its top .gitignore. Entries with wildcards or ! have no effect.
+A list that you set replaces the default one.
+
 Icons: with "icons" = 'auto' (the default), file and folder icons from
 mini.icons appear in the explorer, pickers, side panel and tabs once
 `require('mini.icons').setup()` has run. true also warns when it has not;
@@ -408,14 +424,33 @@ stdpath('state')/tektite/state.json, or $TEKTITE_STATE_FILE.
 ==============================================================================
 8. HIGHLIGHTS                                               *tektite-highlights*
 
-All groups link to standard groups, so the active colorscheme is the theme.
-Override any of them: TektiteLink, TektiteLinkUnresolved, TektiteTag,
-TektiteFolder, TektiteCurrent, TektiteCallout{Note,Tip,Ok,Warn,Error,Quote},
-TektiteTaskOpen, TektiteTaskDone, TektiteTaskDoneText, TektiteTaskProgress,
-TektiteTaskCancelled, TektiteTaskForward, TektiteTaskImportant,
-TektiteTaskQuestion, TektiteTaskStar, TektiteMath, TektiteExcalidraw,
-TektiteH1-6, TektiteTab, TektiteTabActive, TektitePickerMatch,
-TektiteGraphNode, TektiteGraphUnresolved, TektiteGraphTag, TektiteGraphEdge,
-TektiteGraphSelected, ...
+Nearly all groups link to standard groups, so the active colorscheme is the
+theme. Two kinds set their own colors, taken from the colorscheme:
+TektiteTaskDoneText (Comment, struck through) and the TektiteBar* groups.
+Override any of them.
+
+Links, tags     TektiteLink TektiteLinkUnresolved TektiteTag
+Headings        TektiteH1 to TektiteH6
+Tasks           TektiteTaskOpen TektiteTaskDone TektiteTaskDoneText
+                TektiteTaskProgress TektiteTaskCancelled TektiteTaskForward
+                TektiteTaskImportant TektiteTaskQuestion TektiteTaskStar
+Callouts        TektiteCallout{Note,Tip,Ok,Warn,Error,Quote}
+Other markup    TektiteBullet TektiteRule TektiteMath TektiteComment
+                TektiteHighlight TektiteFootnote TektiteMermaid
+                TektiteMermaidCode TektiteExcalidraw
+Explorer        TektiteFolder TektiteNote TektiteAttachment TektiteCurrent
+                TektiteMarker TektiteIndentGuide
+Side panel      TektitePanelTitle TektitePanelTab TektitePanelTabActive
+                TektiteContext TektiteCount
+Key hints       TektiteHint TektiteHintKey
+Note tabs       TektiteTab TektiteTabActive TektiteTabModified
+                TektiteTabFill TektiteStatus TektiteMode
+Window bars     TektiteBarA TektiteBarB TektiteBarFill TektiteBarDim
+("powerline")   TektiteBarAStart TektiteBarASep TektiteBarAEnd
+                TektiteBarBSep
+Picker          TektitePickerSel TektitePickerMatch TektitePickerCreate
+Graph           TektiteGraphNode TektiteGraphCurrent TektiteGraphUnresolved
+                TektiteGraphTag TektiteGraphEdge TektiteGraphEdgeActive
+                TektiteGraphSelected TektiteGraphLabel TektiteGraphLabelDim
 
  vim:tw=78:ts=8:ft=help:norl:
