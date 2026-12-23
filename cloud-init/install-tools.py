@@ -10,7 +10,7 @@ Asset, glob, digest and prefix fields may contain:
   @TAG@          release tag, verbatim   (v0.44.0, tectonic@0.17.0)
   @VER@          tag minus "v" / "name@" (0.44.0, 0.17.0)
   @RARCH@        aarch64 | x86_64        (Rust target triples)
-  @ARCH_X86_64@  arm64   | x86_64        (GoReleaser "Linux_<arch>")
+  @ARCH_X86_64@  arm64   | x86_64        (GoReleaser "Linux_<arch>", "linux_<arch>")
   @ARCH_AMD64@   arm64   | amd64         (Go "linux-<arch>")
 
 A digest of "bin:NAME" is checked against the extracted binary rather than the
@@ -40,6 +40,12 @@ TOOLS = [
      "jj", None, None, None),
     ("sxyazi/yazi", "yazi-@RARCH@-unknown-linux-musl.zip",
      "yazi", None, None, None),
+    # Yazi's command-line companion, from the same archive: the Neovim
+    # integration talks to a running Yazi through it.
+    ("sxyazi/yazi", "yazi-@RARCH@-unknown-linux-musl.zip",
+     "ya", None, None, None),
+    ("jesseduffield/lazygit", "lazygit_@VER@_linux_@ARCH_X86_64@.tar.gz",
+     "lazygit", None, "checksums.txt", None),
     ("Canop/broot", "broot_@VER@.zip",
      "broot", "*@RARCH@-unknown-linux-musl/*", None, None),
     ("typst/typst", "typst-@RARCH@-unknown-linux-musl.tar.xz",
