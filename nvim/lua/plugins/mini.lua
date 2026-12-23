@@ -217,7 +217,7 @@ if clue_h then
    end
 end
 
--- mini's default layout plus powerline wedges, markers and a Timewarrior section.
+-- mini's default layout plus powerline wedges, markers, and OpenSpec and Timewarrior sections.
 -- Plain strings pass through combine_groups() as-is, so each wedge sets its own highlight.
 -- While a <Leader> query is pending the middle uses the blue *Leader groups.
 require('mini.statusline').setup({
@@ -236,6 +236,8 @@ require('mini.statusline').setup({
          end
          local fileinfo      = MiniStatusline.section_fileinfo({ trunc_width = 120 })
          local search        = MiniStatusline.section_searchcount({ trunc_width = 75 })
+         -- The active OpenSpec change, empty outside an OpenSpec project.
+         local openspec      = require('openspec.status').section({ trunc_width = 120 })
          -- Time tracked today, empty when not tracking.
          local timew         = require('timew.status').section({ trunc_width = 120, hl = 'MiniStatuslineFileinfo' })
          -- Like section_location, with powerline markers as separators.
@@ -254,7 +256,7 @@ require('mini.statusline').setup({
             { hl = 'MiniStatuslineFilename' .. leader, strings = { filename } },
             '%=', -- End left alignment
             '%#MiniStatuslineFileinfoSep' .. leader .. '#' .. SEP_R,
-            { hl = 'MiniStatuslineFileinfo', strings = { timew, fileinfo } },
+            { hl = 'MiniStatuslineFileinfo', strings = { openspec, timew, fileinfo } },
             '%#' .. mode_hl .. 'SepR#' .. SEP_R,
             { hl = mode_hl,                  strings = { search, location } },
          })
