@@ -90,6 +90,7 @@ require('plugins.d2')
 require('plugins.codediff')
 require('plugins.neogit')
 require('plugins.tektite')
+require('plugins.tumbleweed')
 
 -- loopback is local to this machine and ignored by git.
 if vim.uv.fs_stat(vim.fn.stdpath('config') .. '/lua/plugins/loopback.lua') then

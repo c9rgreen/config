@@ -1,4 +1,4 @@
--- timew.pick — switch what you are tracking.
+-- tumbleweed.time.pick — switch what you are tracking.
 --
 -- A mini.pick picker over the tag sets tracked in the last `pick_days`
 -- days, the most recently used first. Enter starts the chosen set now
@@ -6,7 +6,7 @@
 -- prompt instead, for a set that has not been tracked before. The preview
 -- shows the set's total and its latest intervals.
 
-local cli = require('timew.cli')
+local cli = require('tumbleweed.time.cli')
 
 local M = {}
 
@@ -62,8 +62,8 @@ function M.open()
    if not ok then
       return vim.notify('The timew picker needs mini.pick', vim.log.levels.ERROR, { title = 'timew' })
    end
-   local actions = require('timew.actions')
-   local days = require('timew').config.pick_days
+   local actions = require('tumbleweed.time.actions')
+   local days = require('tumbleweed').config.time.pick_days
    local from = os.time() - days * 86400
 
    pick.start({

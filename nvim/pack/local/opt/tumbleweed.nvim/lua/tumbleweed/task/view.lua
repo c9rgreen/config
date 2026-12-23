@@ -1,4 +1,4 @@
--- task.view — report buffers.
+-- tumbleweed.task.view — report buffers.
 --
 -- A report buffer shows one Taskwarrior report (next by default) narrowed by
 -- an optional filter. Tasks keep the report's own order and are grouped by
@@ -23,13 +23,13 @@
 -- compares the database file's own mtime rather than trusting the directory
 -- events; otherwise every refresh would trigger the next one.
 
-local cli = require('task.cli')
-local actions = require('task.actions')
+local cli = require('tumbleweed.task.cli')
+local actions = require('tumbleweed.task.actions')
 
 local M = {}
 
-local ns = vim.api.nvim_create_namespace('task.rows')
-local ns_hl = vim.api.nvim_create_namespace('task.hl')
+local ns = vim.api.nvim_create_namespace('tumbleweed.task.rows')
+local ns_hl = vim.api.nvim_create_namespace('tumbleweed.task.hl')
 
 -- buf -> { report, filter, gen, marks = {extmark id -> uuid},
 --          tasks = {uuid -> task}, headers = {row -> project}, levels }
@@ -54,11 +54,11 @@ local function due_group(t)
    end
    local left = e - os.time()
    if left < 0 then
-      return 'TaskOverdue'
+      return 'TumbleweedTaskOverdue'
    elseif left < 2 * 86400 then
-      return 'TaskDueSoon'
+      return 'TumbleweedTaskDueSoon'
    end
-   return 'TaskDue'
+   return 'TumbleweedTaskDue'
 end
 
 function M.foldexpr(lnum)
@@ -73,9 +73,9 @@ function M.uuid_at(buf, row0)
 end
 
 -- The buffer name, which shows the active context, if any, after the
--- report and filter: task://next +home @work.
+-- report and filter: tumbleweed://task/next +home @work.
 local function name_for(report, filter, context)
-   return 'task://' .. report .. (filter ~= '' and (' ' .. filter) or '')
+   return 'tumbleweed://task/' .. report .. (filter ~= '' and (' ' .. filter) or '')
       .. (context and (' @' .. context) or '')
 end
 
@@ -109,7 +109,9 @@ local function restore_views(buf, views, focus)
       header_rows[project] = r
    end
    local count = vim.api.nvim_buf_line_count(buf)
-   local current = vim.api.nvim_get_current_win()
+   -- With the capture float open, the window it was opened from takes the
+   -- cursor to the new task.
+   local current = require('tumbleweed.task.capture').origin() or vim.api.nvim_get_current_win()
    for win, v in pairs(views) do
       local row = (win == current and focus and rows[focus])
          or (v.uuid and rows[v.uuid])
@@ -137,15 +139,15 @@ local SEP_L, SEP_R, SEP_THIN = '\u{e0b0}', '\u{e0b2}', '\u{e0b1}'
 
 -- The window bar of a report window (see the comment at the top). With
 -- config.powerline the report and its filter are blocks joined by wedges,
--- as is the count, in the TaskBarA and TaskBarB colors.
+-- as is the count, in the TumbleweedTaskBarA and TumbleweedTaskBarB colors.
 function M.winbar()
    local s = M.state[vim.api.nvim_get_current_buf()]
    if not s then
       return ''
    end
-   local powerline = require('task').config.powerline
+   local powerline = require('tumbleweed').config.task.powerline
    local function segment(label, name, filter)
-      return '%#TaskBarLabel#' .. label .. ' %#TaskBarName#' .. bar_text(name) .. '%*'
+      return '%#TumbleweedTaskBarLabel#' .. label .. ' %#TumbleweedTaskBarName#' .. bar_text(name) .. '%*'
          .. ((filter and filter ~= '') and (' ' .. bar_text(filter)) or '')
    end
    local has_report_filter = s.report_filter and s.report_filter ~= ''
@@ -159,23 +161,23 @@ function M.winbar()
       parts[#parts + 1] = segment('context', 'none')
    end
    if s.filter ~= '' then
-      parts[#parts + 1] = '%#TaskBarLabel#filter%* ' .. bar_text(s.filter)
+      parts[#parts + 1] = '%#TumbleweedTaskBarLabel#filter%* ' .. bar_text(s.filter)
    end
    local count = s.count and (s.count .. (s.count == 1 and ' task' or ' tasks'))
 
    if not powerline then
-      return ' ' .. table.concat(parts, '%#TaskBarLabel#  │  %*') .. '%<%='
-         .. (count and ('%#TaskBarLabel#' .. count .. ' %*') or '')
+      return ' ' .. table.concat(parts, '%#TumbleweedTaskBarLabel#  │  %*') .. '%<%='
+         .. (count and ('%#TumbleweedTaskBarLabel#' .. count .. ' %*') or '')
    end
-   local head = '%#TaskBarA# ' .. bar_text(s.report) .. ' '
+   local head = '%#TumbleweedTaskBarA# ' .. bar_text(s.report) .. ' '
    if has_report_filter then
-      head = head .. '%#TaskBarASep#' .. SEP_L .. '%#TaskBarB# ' .. bar_text(s.report_filter)
-         .. ' %#TaskBarBSep#' .. SEP_L
+      head = head .. '%#TumbleweedTaskBarASep#' .. SEP_L .. '%#TumbleweedTaskBarB# ' .. bar_text(s.report_filter)
+         .. ' %#TumbleweedTaskBarBSep#' .. SEP_L
    else
-      head = head .. '%#TaskBarAEnd#' .. SEP_L
+      head = head .. '%#TumbleweedTaskBarAEnd#' .. SEP_L
    end
-   return head .. '%* ' .. table.concat(parts, ' %#TaskBarLabel#' .. SEP_THIN .. '%* ') .. '%<%='
-      .. (count and ('%#TaskBarBSep#' .. SEP_R .. '%#TaskBarB# ' .. count .. ' ') or '')
+   return head .. '%* ' .. table.concat(parts, ' %#TumbleweedTaskBarLabel#' .. SEP_THIN .. '%* ') .. '%<%='
+      .. (count and ('%#TumbleweedTaskBarBSep#' .. SEP_R .. '%#TumbleweedTaskBarB# ' .. count .. ' ') or '')
 end
 
 local function render(buf, tasks, err, opts, context, report_filter)
@@ -226,7 +228,7 @@ local function render(buf, tasks, err, opts, context, report_filter)
 
    if err or #tasks == 0 then
       vim.api.nvim_buf_set_extmark(buf, ns_hl, 0, 0, {
-         end_row = #lines - 1, end_col = #lines[#lines], hl_group = err and 'TaskError' or 'TaskEmpty',
+         end_row = #lines - 1, end_col = #lines[#lines], hl_group = err and 'TumbleweedTaskError' or 'TumbleweedTaskEmpty',
       })
    end
 
@@ -238,8 +240,8 @@ local function render(buf, tasks, err, opts, context, report_filter)
    for row, p in pairs(headers) do
       local r0 = row - 1
       vim.api.nvim_buf_set_extmark(buf, ns_hl, r0, 0, {
-         end_col = #lines[row], hl_group = 'TaskProject',
-         virt_text = { { '  ' .. counts[p], 'TaskCount' } },
+         end_col = #lines[row], hl_group = 'TumbleweedTaskProject',
+         virt_text = { { '  ' .. counts[p], 'TumbleweedTaskCount' } },
       })
    end
 
@@ -247,27 +249,27 @@ local function render(buf, tasks, err, opts, context, report_filter)
       local t, r0 = r.task, r.row - 1
       local virt = {}
       if t.priority then
-         vim.list_extend(virt, { { t.priority, 'TaskPriority' .. t.priority }, { '  ' } })
+         vim.list_extend(virt, { { t.priority, 'TumbleweedTaskPriority' .. t.priority }, { '  ' } })
       end
       local rel = cli.relative(t.due)
       if rel then
          vim.list_extend(virt, { { rel, due_group(t) }, { '  ' } })
       end
-      virt[#virt + 1] = { ('%5.1f'):format(t.urgency or 0), 'TaskUrgencyValue' }
+      virt[#virt + 1] = { ('%5.1f'):format(t.urgency or 0), 'TumbleweedTaskUrgencyValue' }
       local id = vim.api.nvim_buf_set_extmark(buf, ns, r0, 0, {
          virt_text = virt, virt_text_pos = 'right_align',
       })
       s.marks[id], s.tasks[t.uuid] = t.uuid, t
 
-      vim.api.nvim_buf_set_extmark(buf, ns_hl, r0, 2, { end_col = r.prefix - 1, hl_group = 'TaskUrgency' })
+      vim.api.nvim_buf_set_extmark(buf, ns_hl, r0, 2, { end_col = r.prefix - 1, hl_group = 'TumbleweedTaskUrgency' })
       if t.start then
          vim.api.nvim_buf_set_extmark(buf, ns_hl, r0, r.prefix, {
-            end_col = r.prefix + r.desc, hl_group = 'TaskActive',
+            end_col = r.prefix + r.desc, hl_group = 'TumbleweedTaskActive',
          })
       end
       if #lines[r.row] > r.prefix + r.desc then
          vim.api.nvim_buf_set_extmark(buf, ns_hl, r0, r.prefix + r.desc, {
-            end_col = #lines[r.row], hl_group = 'TaskTag',
+            end_col = #lines[r.row], hl_group = 'TumbleweedTaskTag',
          })
       end
    end
@@ -396,7 +398,7 @@ local function watch_rc()
 end
 
 function M.watch()
-   if watcher.handle or watcher.starting or not require('task').config.watch then
+   if watcher.handle or watcher.starting or not require('tumbleweed').config.task.watch then
       return
    end
    watcher.starting = true
@@ -499,12 +501,13 @@ local function close(buf)
 end
 
 local KEYS = {
-   { 'n', '<CR>', 'Show task (toggle fold on a project)' },
-   { 'n', 'n', 'New task in this project (just type the description)' },
-   { 'n', 'a', 'Add a task, prompt starts with this project' },
+   { 'n', '<CR>', 'Edit task (toggle fold on a project)' },
+   { 'n', 'n', 'New tasks in this project' },
+   { 'n', 'a', 'Add tasks, starting from project:{this project}' },
    { 'nx', 'd', 'Mark done' },
    { 'nx', 's', 'Start or stop' },
    { 'nx', 'D', 'Set or clear the due date' },
+   { 'nx', 'C', 'Pick the due date from a calendar' },
    { 'nx', 'wd', 'Due today' },
    { 'nx', 'wt', 'Due tomorrow' },
    { 'nx', 'ww', 'Due at the end of the work week' },
@@ -516,6 +519,7 @@ local KEYS = {
    { 'nx', '>', 'Due a day later ([count] days)' },
    { 'nx', '<', 'Due a day earlier ([count] days)' },
    { 'nx', 'P', 'Set the project' },
+   { 'n', 'R', 'Rename this project, on every task' },
    { 'nx', 't', 'Add tags (-tag removes)' },
    { 'nx', 'm', 'Modify' },
    { 'n', 'e', 'Edit in $EDITOR (task edit)' },
@@ -553,9 +557,9 @@ local function help()
    vim.bo[buf].modifiable = false
    vim.bo[buf].bufhidden = 'wipe'
    for i = 1, #KEYS do
-      vim.api.nvim_buf_set_extmark(buf, ns_hl, i - 1, 1, { end_col = 1 + key_width, hl_group = 'TaskHelpKey' })
+      vim.api.nvim_buf_set_extmark(buf, ns_hl, i - 1, 1, { end_col = 1 + key_width, hl_group = 'TumbleweedTaskHelpKey' })
    end
-   vim.api.nvim_buf_set_extmark(buf, ns_hl, #lines - 1, 0, { end_col = #lines[#lines], hl_group = 'TaskHelpNote' })
+   vim.api.nvim_buf_set_extmark(buf, ns_hl, #lines - 1, 0, { end_col = #lines[#lines], hl_group = 'TumbleweedTaskHelpNote' })
 
    local width = math.min(math.max(text_width, 36), vim.o.columns - 4)
    local height = math.min(#lines, vim.o.lines - 4)
@@ -594,19 +598,22 @@ local function keymaps(buf)
    map('n', '<CR>', function()
       local uuid = M.uuid_at(buf, vim.fn.line('.') - 1)
       if uuid then
-         require('task.detail').open(uuid)
+         require('tumbleweed.task.form').open(uuid)
       elseif M.state[buf].headers[vim.fn.line('.')] then
          vim.cmd('normal! za')
       end
-   end, 'Show task')
+   end, 'Edit task')
    map('n', 'a', function()
       local p = project_at(buf)
-      actions.add(p and ('project:' .. p .. ' ') or '')
+      require('tumbleweed.task.capture').open({ default = p and (cli.attribute('project', p) .. ' ') })
    end, 'Add task')
-   map('n', 'n', function() actions.quick_add(project_at(buf)) end, 'New task')
+   map('n', 'n', function()
+      require('tumbleweed.task.capture').open({ project = project_at(buf) })
+   end, 'New task')
    map('nx', 'd', task(actions.done), 'Mark done')
    map('nx', 's', task(actions.toggle), 'Start or stop')
    map('nx', 'D', task(actions.due), 'Set due date')
+   map('nx', 'C', task(actions.pick_due), 'Pick due date')
    for _, k in ipairs(actions.due_keys()) do
       map('nx', k[1], function()
          -- Read the count first: leaving the visual selection resets it.
@@ -615,6 +622,13 @@ local function keymaps(buf)
       end, k[3])
    end
    map('nx', 'P', task(actions.project), 'Set project')
+   map('n', 'R', function()
+      local p = project_at(buf)
+      if not p then
+         return vim.notify('No project on this line', vim.log.levels.WARN, { title = 'task' })
+      end
+      actions.rename_project(p)
+   end, 'Rename project')
    map('nx', 't', task(actions.tag), 'Tag')
    map('nx', 'm', task(actions.modify), 'Modify')
    map('n', 'e', task(actions.edit), 'Edit in $EDITOR')
@@ -631,36 +645,37 @@ local function keymaps(buf)
       M.refresh(buf)
    end, 'Refresh')
    map('n', 'S', actions.sync, 'Sync')
-   map('n', 'p', function() require('task.print').view(buf, vim.api.nvim_get_current_win()) end, 'Print')
+   map('n', 'p', function() require('tumbleweed.task.print').view(buf, vim.api.nvim_get_current_win()) end, 'Print')
    map('n', 'q', function() close(buf) end, 'Close')
    map('n', '?', help, 'Show keys')
 end
 
--- :Add, :Context and :Print in a report buffer: short for :Task add,
--- :Task context and :Task print, with the same arguments and completion.
+-- :Add, :Context, :Rename and :Print in a report buffer: short for
+-- :Task add, :Task context, :Task rename and :Task print, with the same arguments and completion.
 local function commands(buf)
    local function alias(name, sub, nargs, desc)
       vim.api.nvim_buf_create_user_command(buf, name, function(cmd)
-         require('task').command(sub .. ' ' .. cmd.args, cmd.smods)
+         require('tumbleweed.task').command(sub .. ' ' .. cmd.args, cmd.smods)
       end, {
          nargs = nargs,
          desc = desc,
          complete = function(lead, line, pos)
             local rest = line:gsub('^%S+', '', 1)
             local as = 'Task ' .. sub
-            return require('task').complete(lead, as .. rest, pos - #line + #as + #rest)
+            return require('tumbleweed.task').complete(lead, as .. rest, pos - #line + #as + #rest)
          end,
       })
    end
-   alias('Add', 'add', '*', 'Add a task, as `task add` would, or prompt for one')
+   alias('Add', 'add', '*', 'Add a task, as `task add` would, or open the capture float')
    alias('Context', 'context', '?', 'Switch Taskwarrior context ([name|none]), or pick one')
+   alias('Rename', 'rename', '+', 'Rename a project and its subprojects ({project} [{name}])')
    alias('Print', 'print', '*', 'Print a Taskwarrior report as a PDF ([report] [filter])')
 end
 
 local function window_options(win)
    local wo = vim.wo[win][0]
    wo.foldmethod = 'expr'
-   wo.foldexpr = "v:lua.require'task.view'.foldexpr(v:lnum)"
+   wo.foldexpr = "v:lua.require'tumbleweed.task.view'.foldexpr(v:lnum)"
    wo.wrap = false
    wo.cursorline = true
    wo.number = false
@@ -668,10 +683,10 @@ local function window_options(win)
    wo.list = false
    wo.spell = false
    wo.signcolumn = 'no'
-   wo.winbar = "%{%v:lua.require'task.view'.winbar()%}"
+   wo.winbar = "%{%v:lua.require'tumbleweed.task.view'.winbar()%}"
    -- The powerline bar's blocks need a fill of their own to stand out from.
-   if require('task').config.powerline then
-      wo.winhighlight = 'WinBar:TaskBarFill,WinBarNC:TaskBarFill'
+   if require('tumbleweed').config.task.powerline then
+      wo.winhighlight = 'WinBar:TumbleweedTaskBarFill,WinBarNC:TumbleweedTaskBarFill'
    end
 end
 
@@ -715,7 +730,7 @@ local function create(report, filter)
    keymaps(buf)
    commands(buf)
 
-   local group = vim.api.nvim_create_augroup('task.view.' .. buf, { clear = true })
+   local group = vim.api.nvim_create_augroup('tumbleweed.task.view.' .. buf, { clear = true })
    vim.api.nvim_create_autocmd('BufWinEnter', {
       group = group, buffer = buf,
       callback = function() window_options(vim.api.nvim_get_current_win()) end,
@@ -737,7 +752,7 @@ end
 -- Render a new buffer once it is in a window: the filetype and first render
 -- need the window options BufWinEnter sets.
 local function start(buf)
-   vim.bo[buf].filetype = 'taskreport'
+   vim.bo[buf].filetype = 'tumbleweed-task'
    M.refresh(buf)
    M.watch()
 end
@@ -768,7 +783,7 @@ end
 -- open, close or are equalized.
 function M.panel(report, filter, height)
    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if vim.w[win].task_panel then
+      if vim.w[win].tumbleweed_panel then
          if #vim.api.nvim_tabpage_list_wins(0) == 1 then
             return vim.notify('Cannot close the last window', vim.log.levels.WARN, { title = 'task' })
          end
@@ -780,7 +795,7 @@ function M.panel(report, filter, height)
    buf = buf or create(report, filter)
    vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = { split = 'botright' } })
    local win = vim.api.nvim_get_current_win()
-   vim.w[win].task_panel = true
+   vim.w[win].tumbleweed_panel = true
    vim.wo[win].winfixheight = true
    vim.api.nvim_win_set_height(win, height)
    if new then

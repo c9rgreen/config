@@ -1,4 +1,4 @@
--- timew.range — the date ranges the interval view shows.
+-- tumbleweed.time.range — the date ranges the interval view shows.
 --
 -- timew resolves its own ranges but never says what it resolved them to, and
 -- the view needs the bounds: to group by day, to clip intervals that run

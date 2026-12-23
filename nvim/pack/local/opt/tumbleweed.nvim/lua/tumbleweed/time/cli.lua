@@ -1,4 +1,4 @@
--- timew.cli — run Timewarrior, read what it prints, and watch its data.
+-- tumbleweed.time.cli — run Timewarrior, read what it prints, and watch its data.
 --
 -- Every call goes through vim.system with an argument list, never a shell, so
 -- tags with spaces need no escaping. The :nocolor and :yes hints make output
@@ -8,9 +8,9 @@
 -- than reusing ids they read before it.
 --
 -- Dates in the export are the same UTC form Taskwarrior uses, so the
--- conversion and the shell-like splitting come from task.cli.
+-- conversion and the shell-like splitting come from tumbleweed.task.cli.
 
-local tcli = require('task.cli')
+local tcli = require('tumbleweed.task.cli')
 
 local M = {}
 
@@ -20,7 +20,7 @@ M.epoch = tcli.epoch
 -- The database directory: the configured one, TIMEWARRIORDB, the legacy
 -- ~/.timewarrior, or the XDG data directory, in the order timew looks.
 function M.db()
-   local db = require('timew').config.db
+   local db = require('tumbleweed').config.time.db
    if db then
       return vim.fn.expand(db)
    end
@@ -38,7 +38,7 @@ local function build(args)
    local cmd = { 'timew' }
    vim.list_extend(cmd, args)
    vim.list_extend(cmd, { ':nocolor', ':yes' })
-   local db = require('timew').config.db
+   local db = require('tumbleweed').config.time.db
    return cmd, { text = true, stdin = false, env = db and { TIMEWARRIORDB = vim.fn.expand(db) } or nil }
 end
 
@@ -182,7 +182,7 @@ end
 -- Call `fn` whenever the data changes, from Neovim or elsewhere.
 function M.subscribe(fn)
    subscribers[#subscribers + 1] = fn
-   if require('timew').config.watch then
+   if require('tumbleweed').config.time.watch then
       watch()
    end
 end
@@ -191,7 +191,7 @@ end
 function M.changed()
    if watcher.handle then
       watcher.sig = signature()
-   elseif require('timew').config.watch then
+   elseif require('tumbleweed').config.time.watch then
       watch()
    end
    notify_all()

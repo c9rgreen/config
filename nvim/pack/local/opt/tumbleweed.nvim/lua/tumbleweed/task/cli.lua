@@ -1,4 +1,4 @@
--- task.cli — run Taskwarrior and read what it prints.
+-- tumbleweed.task.cli — run Taskwarrior and read what it prints.
 --
 -- Every call goes through vim.system with an argument list, never a shell, so
 -- descriptions need no escaping. The overrides below make output stable no
@@ -20,7 +20,7 @@ local OVERRIDES = {
 
 -- The taskrc to run with, from the user's config (a path or a function).
 function M.taskrc()
-   local rc = require('task').config.taskrc
+   local rc = require('tumbleweed').config.task.taskrc
    if type(rc) == 'function' then
       rc = rc()
    end
@@ -30,7 +30,7 @@ end
 -- The file that `task context` should write to, from the user's config (a
 -- path or a function), or nil for the taskrc itself.
 function M.context_taskrc()
-   local rc = require('task').config.context_taskrc
+   local rc = require('tumbleweed').config.task.context_taskrc
    if type(rc) == 'function' then
       rc = rc()
    end
@@ -168,32 +168,47 @@ end
 -- Split a line the way a shell would, so `project:x +tag due:fri` becomes
 -- three arguments (Taskwarrior does not re-split a single argument). Quotes
 -- group words only at the start of a word or right after a colon, so the
--- apostrophe in "Bob's" stays literal.
-function M.split(s)
-   local args, cur, quote, quoted = {}, {}, nil, false
-   local function flush()
-      if #cur > 0 or quoted then
-         args[#args + 1] = table.concat(cur)
+-- apostrophe in "Bob's" stays literal. Each token has its `text` and the
+-- bytes it came from, `from` (0-based) to `to` (exclusive).
+function M.tokens(s)
+   local tokens, cur, quote, from = {}, {}, nil, nil
+   local function flush(to)
+      if from then
+         tokens[#tokens + 1] = { text = table.concat(cur), from = from, to = to }
       end
-      cur, quoted = {}, false
+      cur, from = {}, nil
    end
-   for ch in s:gmatch('.') do
+   for i = 1, #s do
+      local ch = s:sub(i, i)
       if quote then
          if ch == quote then
             quote = nil
          else
             cur[#cur + 1] = ch
          end
-      elseif (ch == '"' or ch == "'") and (#cur == 0 or cur[#cur] == ':') then
-         quote, quoted = ch, true
       elseif ch:match('%s') then
-         flush()
+         flush(i - 1)
       else
-         cur[#cur + 1] = ch
+         from = from or i - 1
+         if (ch == '"' or ch == "'") and (#cur == 0 or cur[#cur] == ':') then
+            quote = ch
+         else
+            cur[#cur + 1] = ch
+         end
       end
    end
-   flush()
-   return args
+   flush(#s)
+   return tokens
+end
+
+-- The same as a plain list of arguments.
+function M.split(s)
+   return vim.tbl_map(function(t) return t.text end, M.tokens(s))
+end
+
+-- An attribute as it would be typed, quoting a value with spaces.
+function M.attribute(name, value)
+   return name .. ':' .. (value:find('%s') and ('"' .. value .. '"') or value)
 end
 
 -- Taskwarrior dates (20260930T230000Z) as epoch seconds. Computed from the
@@ -247,11 +262,12 @@ function M.relative(s)
    return sign .. math.max(1, math.floor(a / 60)) .. 'min'
 end
 
--- Completion candidates, cached briefly so typing stays responsive.
+-- Completion candidates, cached for a minute so typing stays responsive.
+-- Changes made from Neovim clear them at once.
 local cache = {}
 function M.cached(key, args, filter)
    local hit = cache[key]
-   if hit and vim.uv.now() - hit.at < 10000 then
+   if hit and vim.uv.now() - hit.at < 60000 then
       return hit.value
    end
    local value = M.lines(args)
@@ -269,6 +285,39 @@ end
 -- Real tags only. The all-caps names are Taskwarrior's virtual tags.
 function M.tags()
    return M.cached('tags', { '_tags' }, function(t) return t ~= t:upper() end)
+end
+
+-- `first`, then what only `all` has.
+local function followed_by(first, all)
+   local out = vim.list_extend({}, first)
+   for _, name in ipairs(all) do
+      if not vim.tbl_contains(out, name) then
+         out[#out + 1] = name
+      end
+   end
+   return out
+end
+
+-- The same with the names only finished tasks have, after those in use.
+function M.all_projects()
+   return followed_by(M.projects(), M.cached('all_projects', { 'rc.list.all.projects=1', '_projects' }))
+end
+
+-- Tags Taskwarrior gives a meaning to. It lists them whether used or not,
+-- so they go last.
+local SPECIAL = { 'next', 'nocal', 'nocolor', 'nonag' }
+
+function M.all_tags()
+   -- _tags leaves out finished tasks whatever rc.list.all.tags says, so these
+   -- come from the sets of tags that tasks have, a line each: "doc,work".
+   local all = {}
+   for _, set in ipairs(M.cached('tag_sets', { '_unique', 'tags' })) do
+      vim.list_extend(all, vim.split(set, ',', { trimempty = true }))
+   end
+   table.sort(all)
+   local used = vim.tbl_filter(function(t) return not vim.tbl_contains(SPECIAL, t) end,
+      followed_by(M.tags(), all))
+   return vim.list_extend(used, SPECIAL)
 end
 
 function M.reports()
@@ -290,6 +339,17 @@ end
 -- Defined context names.
 function M.contexts()
    return M.cached('contexts', { '_context' })
+end
+
+-- Every attribute name, UDAs included. These change only with the taskrc or
+-- Taskwarrior itself, so they are kept: the capture float needs them on
+-- every keystroke.
+local columns
+function M.columns()
+   if not columns or #columns == 0 then
+      columns = M.lines({ '_columns' })
+   end
+   return columns
 end
 
 function M.udas()

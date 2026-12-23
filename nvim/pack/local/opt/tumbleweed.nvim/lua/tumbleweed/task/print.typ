@@ -1,4 +1,4 @@
-// A Taskwarrior report for paper. lua/task/print.lua writes the data as
+// A Taskwarrior report for paper. lua/tumbleweed/task/print.lua writes the data as
 // JSON and passes its path as `--input data=…`; see document() there for
 // its shape. Black on white with grays, so it prints well without color.
 

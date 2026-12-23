@@ -1,8 +1,8 @@
--- task.pick — a mini.pick picker over pending tasks, most urgent first.
--- Enter opens the task's detail float, and the preview shows the same
--- details. Tasks marked with ctrl-x go to a menu of actions on alt-Enter.
+-- tumbleweed.task.pick — a mini.pick picker over pending tasks, most urgent first.
+-- Enter opens the task's form, and the preview shows its details.
+-- Tasks marked with ctrl-x go to a menu of actions on alt-Enter.
 
-local cli = require('task.cli')
+local cli = require('tumbleweed.task.cli')
 
 local M = {}
 
@@ -21,7 +21,7 @@ function M.open(opts)
    if not ok then
       return vim.notify('The task picker needs mini.pick', vim.log.levels.ERROR, { title = 'task' })
    end
-   local report = opts.report or require('task').config.picker_report
+   local report = opts.report or require('tumbleweed').config.task.picker_report
    local filter = opts.filter and cli.split(opts.filter) or {}
 
    pick.start({
@@ -40,15 +40,15 @@ function M.open(opts)
             end)
          end,
          preview = function(buf, it)
-            vim.api.nvim_buf_set_lines(buf, 0, -1, false, require('task.detail').lines(it.task))
+            vim.api.nvim_buf_set_lines(buf, 0, -1, false, require('tumbleweed.task.detail').lines(it.task))
             vim.bo[buf].filetype = 'markdown'
          end,
          choose = function(it)
-            vim.schedule(function() require('task.detail').open(it.task.uuid) end)
+            vim.schedule(function() require('tumbleweed.task.form').open(it.task.uuid) end)
          end,
          choose_marked = function(its)
             local tasks = vim.tbl_map(function(it) return it.task end, its)
-            vim.schedule(function() require('task.actions').choose(tasks) end)
+            vim.schedule(function() require('tumbleweed.task.actions').choose(tasks) end)
          end,
       },
    })

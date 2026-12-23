@@ -239,7 +239,7 @@ require('mini.statusline').setup({
          -- The active OpenSpec change, empty outside an OpenSpec project.
          local openspec      = require('openspec.status').section({ trunc_width = 120 })
          -- Time tracked today, empty when not tracking.
-         local timew         = require('timew.status').section({ trunc_width = 120, hl = 'MiniStatuslineFileinfo' })
+         local timew         = require('tumbleweed.time.status').section({ trunc_width = 120, hl = 'MiniStatuslineFileinfo' })
          -- Like section_location, with powerline markers as separators.
          local location      = MiniStatusline.is_truncated(75)
             and (PL_LINE .. '%l ' .. PL_COL .. '%2v')

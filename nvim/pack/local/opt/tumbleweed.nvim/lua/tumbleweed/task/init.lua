@@ -1,15 +1,17 @@
--- task — Taskwarrior in Neovim.
+-- tumbleweed.task — Taskwarrior in Neovim.
 --
 -- :Task [report] [filter]  opens a report buffer (next by default)
--- :Task add <input>        adds a task, as `task add` would
+-- :Task add [input]        adds a task, as `task add` would; bare, opens the
+--                          capture float (tumbleweed.task.capture)
 -- :Task context [name|none]  switches context, as `task context` would;
 --                          bare, picks one
+-- :Task rename <project> [name]  renames a project and its subprojects
 -- :Task print [report] [filter]  typesets a report as a PDF (needs typst);
 --                          bare, the report on screen as shown, folds and
 --                          all; <leader>P does the same
--- In a report buffer, :Add, :Context and :Print are short for :Task add,
--- :Task context and :Task print.
--- require('task.pick').open()  picks from pending tasks with mini.pick
+-- In a report buffer, :Add, :Context, :Rename and :Print are short for
+-- :Task add, :Task context, :Task rename and :Task print.
+-- require('tumbleweed.task.pick').open()  picks from pending tasks with mini.pick
 --
 -- Taskwarrior stays the only store: every view is read from `task export`
 -- and every change is a `task` command, so the shell and this plugin never
@@ -17,54 +19,11 @@
 -- 'background' here as the wrapper chooses it by the macOS appearance, so
 -- UDAs, hooks and urgency coefficients all match.
 
-local cli = require('task.cli')
+local cli = require('tumbleweed.task.cli')
 
 local M = {}
 
-M.config = {
-   -- Report for a bare :Task, and for the picker.
-   report = 'next',
-   picker_report = 'next',
-   -- Draw the report window bar in powerline style: blocks joined by
-   -- wedges, which need a font with the powerline glyphs.
-   powerline = true,
-   -- Rows in the bottom panel, the quickfix list's default.
-   panel_height = 10,
-   -- Refresh open reports when something else writes the task database or
-   -- switches context.
-   watch = true,
-   -- Sync with the server every `sync_interval` seconds, quietly unless it
-   -- starts failing.
-   auto_sync = true,
-   sync_interval = 5 * 60,
-   -- :Task print: a Typst paper name, and a command to send the PDF to,
-   -- its path appended, such as { 'lp' } (nil opens it in the default
-   -- viewer instead).
-   print = { paper = 'us-letter', command = nil },
-   -- A path, or a function returning one (nil leaves TASKRC alone).
-   taskrc = function()
-      if vim.env.TASKRC then
-         return vim.env.TASKRC
-      end
-      local path = vim.fn.expand('~/.config/task/taskrc.' .. vim.o.background)
-      if vim.uv.fs_stat(path) then
-         return path
-      end
-   end,
-   -- Where switching context writes `context=`: a path, or a function
-   -- returning one (nil writes to the taskrc, as `task context` does).
-   context_taskrc = function()
-      local path = vim.fn.expand('~/.config/task/contexts.rc')
-      if vim.uv.fs_stat(path) then
-         return path
-      end
-   end,
-}
-
-function M.setup(opts)
-   M.config = vim.tbl_deep_extend('force', M.config, opts or {})
-   M.auto_sync()
-end
+local function config() return require('tumbleweed').config.task end
 
 -- Start or stop the periodic sync to match the config. Safe to call again.
 local sync_timer
@@ -74,13 +33,13 @@ function M.auto_sync()
       sync_timer:close()
       sync_timer = nil
    end
-   if not M.config.auto_sync then
+   if not config().auto_sync then
       return
    end
-   local ms = M.config.sync_interval * 1000
+   local ms = config().sync_interval * 1000
    sync_timer = vim.uv.new_timer()
    sync_timer:start(ms, ms, vim.schedule_wrap(function()
-      require('task.actions').sync({ quiet = true })
+      require('tumbleweed.task.actions').sync({ quiet = true })
    end))
 end
 
@@ -88,24 +47,36 @@ end
 -- again after every :colorscheme, which clears default links.
 function M.highlights()
    local links = {
-      TaskProject = 'Title',
-      TaskCount = 'Comment',
-      TaskBarLabel = 'Comment',
-      TaskBarName = 'Title',
-      TaskUrgency = 'Special',
-      TaskUrgencyValue = 'Comment',
-      TaskTag = 'Comment',
-      TaskActive = 'DiagnosticOk',
-      TaskOverdue = 'DiagnosticError',
-      TaskDueSoon = 'DiagnosticWarn',
-      TaskDue = 'Comment',
-      TaskPriorityH = 'DiagnosticError',
-      TaskPriorityM = 'DiagnosticWarn',
-      TaskPriorityL = 'DiagnosticHint',
-      TaskEmpty = 'Comment',
-      TaskError = 'DiagnosticError',
-      TaskHelpKey = 'Special',
-      TaskHelpNote = 'Comment',
+      TumbleweedTaskProject = 'Title',
+      TumbleweedTaskCount = 'Comment',
+      TumbleweedTaskBarLabel = 'Comment',
+      TumbleweedTaskBarName = 'Title',
+      TumbleweedTaskUrgency = 'Special',
+      TumbleweedTaskUrgencyValue = 'Comment',
+      TumbleweedTaskTag = 'Comment',
+      TumbleweedTaskActive = 'DiagnosticOk',
+      TumbleweedTaskOverdue = 'DiagnosticError',
+      TumbleweedTaskDueSoon = 'DiagnosticWarn',
+      TumbleweedTaskDue = 'Comment',
+      TumbleweedTaskPriorityH = 'DiagnosticError',
+      TumbleweedTaskPriorityM = 'DiagnosticWarn',
+      TumbleweedTaskPriorityL = 'DiagnosticHint',
+      TumbleweedTaskEmpty = 'Comment',
+      TumbleweedTaskError = 'DiagnosticError',
+      TumbleweedTaskCaptureText = 'Normal',
+      TumbleweedTaskCaptureAttr = 'Special',
+      TumbleweedTaskCaptureTag = 'Identifier',
+      TumbleweedTaskCaptureDate = 'Number',
+      TumbleweedTaskCaptureHint = 'Comment',
+      TumbleweedTaskCalendarHeader = 'Comment',
+      TumbleweedTaskCalendarWeek = 'LineNr',
+      TumbleweedTaskCalendarToday = 'Title',
+      TumbleweedTaskCalendarSelected = 'IncSearch',
+      TumbleweedTaskCalendarWeekend = 'Comment',
+      TumbleweedTaskCalendarOther = 'NonText',
+      TumbleweedTaskCalendarDue = 'DiagnosticWarn',
+      TumbleweedTaskHelpKey = 'Special',
+      TumbleweedTaskHelpNote = 'Comment',
    }
    for group, link in pairs(links) do
       vim.api.nvim_set_hl(0, group, { link = link, default = true })
@@ -125,12 +96,12 @@ function M.highlights()
    local b = block('MiniStatuslineDevinfo', { fg = get('StatusLine').fg, bg = get('StatusLine').bg })
    local fill = block('MiniStatuslineFilename', { fg = get('Normal').fg, bg = get('CursorLine').bg })
    local bar = {
-      TaskBarA = { fg = a.fg, bg = a.bg, bold = true },
-      TaskBarB = b,
-      TaskBarFill = fill,
-      TaskBarASep = { fg = a.bg, bg = b.bg },
-      TaskBarAEnd = { fg = a.bg, bg = fill.bg },
-      TaskBarBSep = { fg = b.bg, bg = fill.bg },
+      TumbleweedTaskBarA = { fg = a.fg, bg = a.bg, bold = true },
+      TumbleweedTaskBarB = b,
+      TumbleweedTaskBarFill = fill,
+      TumbleweedTaskBarASep = { fg = a.bg, bg = b.bg },
+      TumbleweedTaskBarAEnd = { fg = a.bg, bg = fill.bg },
+      TumbleweedTaskBarBSep = { fg = b.bg, bg = fill.bg },
    }
    for group, hl in pairs(bar) do
       hl.default = true
@@ -145,18 +116,24 @@ function M.command(args, mods)
    if words[1] == 'add' then
       local line = vim.trim(args:gsub('^%s*add', '', 1))
       if line == '' then
-         return require('task.actions').add('')
+         return require('tumbleweed.task.capture').open()
       end
-      return require('task.actions').add_line(line, { notify = true })
+      return require('tumbleweed.task.actions').add_line(line, { notify = true })
    end
    if words[1] == 'context' then
       if #words > 2 then
          return vim.notify('Usage: :Task context [name|none]', vim.log.levels.ERROR, { title = 'task' })
       end
       if words[2] then
-         return require('task.actions').set_context(words[2])
+         return require('tumbleweed.task.actions').set_context(words[2])
       end
-      return require('task.actions').context()
+      return require('tumbleweed.task.actions').context()
+   end
+   if words[1] == 'rename' then
+      if #words < 2 or #words > 3 then
+         return vim.notify('Usage: :Task rename {project} [{name}]', vim.log.levels.ERROR, { title = 'task' })
+      end
+      return require('tumbleweed.task.actions').rename_project(words[2], words[3])
    end
    local printing = words[1] == 'print'
    if printing then
@@ -164,18 +141,18 @@ function M.command(args, mods)
       table.remove(words, 1)
       -- No report or filter: the report on screen, as it is shown.
       if #words == 0 then
-         return require('task.print').current()
+         return require('tumbleweed.task.print').current()
       end
    end
-   local report = M.config.report
+   local report = config().report
    if words[1] and vim.tbl_contains(cli.report_names(), words[1]) then
       report = words[1]
       args = args:gsub('^%s*' .. vim.pesc(report), '', 1)
    end
    if printing then
-      return require('task.print').report(report, vim.trim(args))
+      return require('tumbleweed.task.print').report(report, vim.trim(args))
    end
-   require('task.view').open(report, vim.trim(args), mods)
+   require('tumbleweed.task.view').open(report, vim.trim(args), mods)
 end
 
 -- Completion -------------------------------------------------------------------
@@ -209,21 +186,6 @@ end
 -- Completion for the due-date prompt, where the whole line is the date.
 function M.complete_date(lead)
    return vim.tbl_filter(function(d) return vim.startswith(d, lead) end, DATES)
-end
-
--- Completion for the add prompts, which take the same input as :Task add.
--- input() passes the whole line before the cursor as the lead, not the
--- word, so complete the last word and put the rest back in front of each
--- match.
-function M.complete_input(lead, line, pos)
-   local before = line:sub(1, pos)
-   local head, word = before:match('^(.-)(%S*)$')
-   local keep = lead == before and head or ''
-   local out = M.complete(word, 'Task add ' .. line, pos + #'Task add ')
-   for i, match in ipairs(out) do
-      out[i] = keep .. match
-   end
-   return out
 end
 
 -- Completion for the new-project prompt.
@@ -287,8 +249,16 @@ function M.complete(lead, line, pos)
       end
       return out
    end
+   if words[1] == 'rename' then
+      if #words <= 2 then
+         -- Quoted as they have to be typed. A name with a space cannot be
+         -- completed past it, since the command line splits there.
+         add(vim.tbl_map(function(p) return p:find('%s') and ('"' .. p .. '"') or p end, cli.all_projects()))
+      end
+      return out
+   end
    if #words == 0 then
-      add({ 'add', 'context', 'print' })
+      add({ 'add', 'context', 'print', 'rename' })
       add(cli.report_names())
    elseif #words == 1 and words[1] == 'print' then
       add(cli.report_names())

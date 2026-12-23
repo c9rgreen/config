@@ -1,9 +1,9 @@
--- timew.actions — changes to tracked time, shared by the interval view, the
+-- tumbleweed.time.actions — changes to tracked time, shared by the interval view, the
 -- picker and :Timew. Intervals are passed as exported, and every action
 -- ends by reporting the change, which refreshes open views and the
 -- statusline.
 
-local cli = require('timew.cli')
+local cli = require('tumbleweed.time.cli')
 
 local M = {}
 
@@ -51,7 +51,7 @@ end
 
 -- Prompts --------------------------------------------------------------------
 
-local TAG_COMPLETION = "customlist,v:lua.require'timew'.complete_tags"
+local TAG_COMPLETION = "customlist,v:lua.require'tumbleweed.time'.complete_tags"
 
 -- Ask for tags, as they are typed at the shell ("Two words" one). Calls
 -- `cb(tags, line)` unless the prompt is cancelled.
@@ -163,11 +163,11 @@ function M.delete(intervals)
 end
 
 function M.lengthen(intervals)
-   run(vim.list_extend(vim.list_extend({ 'lengthen' }, ids(intervals)), { require('timew').config.step }))
+   run(vim.list_extend(vim.list_extend({ 'lengthen' }, ids(intervals)), { require('tumbleweed').config.time.step }))
 end
 
 function M.shorten(intervals)
-   run(vim.list_extend(vim.list_extend({ 'shorten' }, ids(intervals)), { require('timew').config.step }))
+   run(vim.list_extend(vim.list_extend({ 'shorten' }, ids(intervals)), { require('tumbleweed').config.time.step }))
 end
 
 function M.split(intervals)
@@ -238,7 +238,7 @@ end
 -- description finds it. Tags are tried in order; the first match wins.
 function M.open_task(iv)
    local tags = vim.deepcopy(iv.tags)
-   local tcli = require('task.cli')
+   local tcli = require('tumbleweed.task.cli')
    local function try()
       local tag = table.remove(tags, 1)
       if not tag then
@@ -246,7 +246,7 @@ function M.open_task(iv)
       end
       tcli.export({ 'description.is:' .. tag }, nil, function(tasks)
          if tasks and tasks[1] then
-            return require('task.detail').open(tasks[1].uuid)
+            return require('tumbleweed.task.form').open(tasks[1].uuid)
          end
          try()
       end)

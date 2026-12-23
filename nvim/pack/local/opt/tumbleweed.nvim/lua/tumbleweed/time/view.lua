@@ -1,4 +1,4 @@
--- timew.view — interval buffers.
+-- tumbleweed.time.view — interval buffers.
 --
 -- A view shows the intervals in a date range (today by default), optionally
 -- narrowed to intervals carrying every one of some tags. Each day with
@@ -12,14 +12,14 @@
 -- window's cursor on the same interval and its closed folds closed; the
 -- open interval's duration is re-rendered every minute without re-reading.
 
-local cli = require('timew.cli')
-local range = require('timew.range')
-local actions = require('timew.actions')
+local cli = require('tumbleweed.time.cli')
+local range = require('tumbleweed.time.range')
+local actions = require('tumbleweed.time.actions')
 
 local M = {}
 
-local ns = vim.api.nvim_create_namespace('timew.rows')
-local ns_hl = vim.api.nvim_create_namespace('timew.hl')
+local ns = vim.api.nvim_create_namespace('tumbleweed.time.rows')
+local ns_hl = vim.api.nvim_create_namespace('tumbleweed.time.hl')
 
 -- buf -> { range, tags, gen, intervals, marks = {extmark id -> entry},
 --          headers = {row -> day epoch}, levels }
@@ -43,7 +43,7 @@ local function args_text(s)
 end
 
 local function name_for(s)
-   return 'timew://' .. args_text(s)
+   return 'tumbleweed://time/' .. args_text(s)
 end
 
 -- Name the buffer after its range, adding the buffer number when another
@@ -135,7 +135,7 @@ local function render(buf, intervals, err)
    local s = M.state[buf]
    local views = save_views(buf)
    local now = os.time()
-   local gap_min = require('timew').config.gap
+   local gap_min = require('tumbleweed').config.time.gap
 
    -- Lines are built with their highlights: { text, hl } chunks, the
    -- right-aligned virtual text, and the entry the line stands for.
@@ -165,19 +165,19 @@ local function render(buf, intervals, err)
    -- header is the title.
    local tags = cli.format_tags(s.tags)
    local single = s.range.days == 1
-   local tag_chunk = { tags ~= '' and ('  ' .. tags) or '', 'TimewTag' }
+   local tag_chunk = { tags ~= '' and ('  ' .. tags) or '', 'TumbleweedTimeTag' }
    if not single then
-      line({ { range.label(s.range), 'TimewTitle' }, tag_chunk }, { { cli.duration(total), 'TimewTotal' } })
+      line({ { range.label(s.range), 'TumbleweedTimeTitle' }, tag_chunk }, { { cli.duration(total), 'TumbleweedTimeTotal' } })
    elseif err or #days == 0 then
-      line({ { range.label(s.range), 'TimewDay' }, tag_chunk }, { { cli.duration(0), 'TimewDayTotal' } })
+      line({ { range.label(s.range), 'TumbleweedTimeDay' }, tag_chunk }, { { cli.duration(0), 'TumbleweedTimeDayTotal' } })
    end
 
    if err then
       for _, l in ipairs(vim.split('timew: ' .. err, '\n')) do
-         line({ { l, 'TimewError' } })
+         line({ { l, 'TumbleweedTimeError' } })
       end
    elseif #days == 0 then
-      line({ { 'No tracked time', 'TimewEmpty' } })
+      line({ { 'No tracked time', 'TumbleweedTimeEmpty' } })
    end
 
    for _, d in ipairs(days) do
@@ -188,17 +188,17 @@ local function render(buf, intervals, err)
       if not single then
          line({}, nil, nil, '0')
       end
-      line({ { os.date('%a %Y-%m-%d', d.day), 'TimewDay' }, single and tag_chunk or { '' } },
-         { { cli.duration(day_total), 'TimewDayTotal' } }, nil, '>1')
+      line({ { os.date('%a %Y-%m-%d', d.day), 'TumbleweedTimeDay' }, single and tag_chunk or { '' } },
+         { { cli.duration(day_total), 'TumbleweedTimeDayTotal' } }, nil, '>1')
       headers[#lines] = d.day
 
       for i, p in ipairs(d.pieces) do
          local prev = d.pieces[i - 1]
          if prev and p.from - prev.to >= gap_min then
             line({
-               { '  ' .. os.date('%H:%M', prev.to) .. '–' .. os.date('%H:%M', p.from), 'TimewGap' },
-               { '  ·', 'TimewGap' },
-            }, { { cli.duration(p.from - prev.to), 'TimewGap' } }, { gap = { prev.to, p.from }, before = prev.interval }, '1')
+               { '  ' .. os.date('%H:%M', prev.to) .. '–' .. os.date('%H:%M', p.from), 'TumbleweedTimeGap' },
+               { '  ·', 'TumbleweedTimeGap' },
+            }, { { cli.duration(p.from - prev.to), 'TumbleweedTimeGap' } }, { gap = { prev.to, p.from }, before = prev.interval }, '1')
          end
          local iv = p.interval
          local open = not iv.to
@@ -206,13 +206,13 @@ local function render(buf, intervals, err)
          local label = cli.format_tags(iv.tags)
          line({
             { '  ' },
-            { os.date('%H:%M', p.from), clipped_from and 'TimewClipped' or 'TimewTime' },
-            { '–', 'TimewTime' },
-            { open and 'now  ' or os.date('%H:%M', p.to), open and 'TimewActive' or (clipped_to and 'TimewClipped' or 'TimewTime') },
+            { os.date('%H:%M', p.from), clipped_from and 'TumbleweedTimeClipped' or 'TumbleweedTimeTime' },
+            { '–', 'TumbleweedTimeTime' },
+            { open and 'now  ' or os.date('%H:%M', p.to), open and 'TumbleweedTimeActive' or (clipped_to and 'TumbleweedTimeClipped' or 'TumbleweedTimeTime') },
             { '  ' },
-            { label ~= '' and label or '(no tags)', open and 'TimewActive' or (label ~= '' and 'TimewTags' or 'TimewEmpty') },
-            { iv.annotation and ('  — ' .. iv.annotation:gsub('[\r\n]+', ' ')) or '', 'TimewAnnotation' },
-         }, { { cli.duration(p.to - p.from), open and 'TimewActive' or 'TimewDuration' } }, { interval = iv }, '1')
+            { label ~= '' and label or '(no tags)', open and 'TumbleweedTimeActive' or (label ~= '' and 'TumbleweedTimeTags' or 'TumbleweedTimeEmpty') },
+            { iv.annotation and ('  — ' .. iv.annotation:gsub('[\r\n]+', ' ')) or '', 'TumbleweedTimeAnnotation' },
+         }, { { cli.duration(p.to - p.from), open and 'TumbleweedTimeActive' or 'TumbleweedTimeDuration' } }, { interval = iv }, '1')
       end
    end
 
@@ -339,7 +339,7 @@ local function set_filter(buf)
    vim.ui.input({
       prompt = 'Range and tags: ',
       default = args_text(s),
-      completion = "customlist,v:lua.require'timew'.complete_view",
+      completion = "customlist,v:lua.require'tumbleweed.time'.complete_view",
    }, function(line)
       if not line then
          return
@@ -416,7 +416,7 @@ local function help()
    vim.bo[buf].modifiable = false
    vim.bo[buf].bufhidden = 'wipe'
    for row = 0, #KEYS - 1 do
-      vim.api.nvim_buf_set_extmark(buf, ns_hl, row, 1, { end_col = 6, hl_group = 'TimewHelpKey' })
+      vim.api.nvim_buf_set_extmark(buf, ns_hl, row, 1, { end_col = 6, hl_group = 'TumbleweedTimeHelpKey' })
    end
    vim.api.nvim_buf_set_extmark(buf, ns_hl, #lines - 1, 0, { end_col = #lines[#lines], hl_group = 'Comment' })
 
@@ -453,7 +453,7 @@ local function keymaps(buf)
       local row = vim.fn.line('.')
       local e = M.entry_at(buf, row - 1)
       if e and e.interval then
-         if require('timew').config.taskwarrior then
+         if require('tumbleweed').config.time.taskwarrior then
             actions.open_task(e.interval)
          end
       elseif M.state[buf].headers[row] then
@@ -485,7 +485,7 @@ end
 local function window_options(win)
    local wo = vim.wo[win][0]
    wo.foldmethod = 'expr'
-   wo.foldexpr = "v:lua.require'timew.view'.foldexpr(v:lnum)"
+   wo.foldexpr = "v:lua.require'tumbleweed.time.view'.foldexpr(v:lnum)"
    wo.wrap = false
    wo.cursorline = true
    wo.number = false
@@ -495,7 +495,7 @@ local function window_options(win)
    wo.signcolumn = 'no'
 end
 
--- Open a view of `r` (a timew.range) narrowed to `tags`, in a split (or
+-- Open a view of `r` (a tumbleweed.time.range) narrowed to `tags`, in a split (or
 -- `mods`), or go to the window already showing it.
 function M.open(r, tags, mods)
    local s = { range = r, tags = tags or {}, gen = 0, marks = {}, headers = {}, levels = {} }
@@ -519,7 +519,7 @@ function M.open(r, tags, mods)
    M.state[buf] = s
    keymaps(buf)
 
-   local group = vim.api.nvim_create_augroup('timew.view.' .. buf, { clear = true })
+   local group = vim.api.nvim_create_augroup('tumbleweed.time.view.' .. buf, { clear = true })
    vim.api.nvim_create_autocmd('BufWinEnter', {
       group = group, buffer = buf,
       callback = function() window_options(vim.api.nvim_get_current_win()) end,
@@ -538,7 +538,7 @@ function M.open(r, tags, mods)
       cli.subscribe(M.refresh_all)
    end
    vim.cmd({ cmd = 'sbuffer', args = { tostring(buf) }, mods = mods or {} })
-   vim.bo[buf].filetype = 'timewview'
+   vim.bo[buf].filetype = 'tumbleweed-time'
    tick()
    M.refresh(buf)
 end
@@ -551,7 +551,7 @@ end
 function M.chart(kind, args, mods)
    local cmd = vim.list_extend({ 'timew', kind }, args)
    vim.list_extend(cmd, { ':color' })
-   local db = require('timew').config.db
+   local db = require('tumbleweed').config.time.db
    local env = db and { TIMEWARRIORDB = vim.fn.expand(db) } or nil
    vim.system(cmd, { text = true, stdin = false, env = env }, vim.schedule_wrap(function(res)
       local out = (res.stdout or '') .. (res.stderr or '')
@@ -560,7 +560,7 @@ function M.chart(kind, args, mods)
       vim.bo[buf].bufhidden = 'wipe'
       local chan = vim.api.nvim_open_term(buf, {})
       vim.api.nvim_chan_send(chan, (out:gsub('\r?\n', '\r\n')))
-      pcall(vim.api.nvim_buf_set_name, buf, 'timew://' .. table.concat(vim.list_extend({ kind }, args), ' '))
+      pcall(vim.api.nvim_buf_set_name, buf, 'tumbleweed://time/' .. table.concat(vim.list_extend({ kind }, args), ' '))
       local win = vim.api.nvim_get_current_win()
       vim.wo[win][0].number = false
       vim.wo[win][0].relativenumber = false

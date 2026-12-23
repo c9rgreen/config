@@ -1,4 +1,4 @@
--- timew.status — what is being tracked, for the statusline.
+-- tumbleweed.time.status — what is being tracked, for the statusline.
 --
 -- section() returns the time tracked today and the tags of the open
 -- interval, or '' when nothing is tracked. It never runs timew itself:
@@ -9,7 +9,7 @@
 -- notification asks whether it should still be open, since a forgotten stop
 -- is the easiest way to lose a day of tracking.
 
-local cli = require('timew.cli')
+local cli = require('tumbleweed.time.cli')
 
 local M = {}
 
@@ -26,7 +26,7 @@ end
 
 local function check_long()
    local iv = state.active
-   local long = require('timew').config.long
+   local long = require('tumbleweed').config.time.long
    if not iv or not long or os.time() - iv.from < long or state.warned == iv.start then
       return
    end
@@ -80,7 +80,7 @@ function M.start()
       end
    end))
    vim.api.nvim_create_autocmd('FocusGained', {
-      group = vim.api.nvim_create_augroup('timew.status', { clear = true }),
+      group = vim.api.nvim_create_augroup('tumbleweed.time.status', { clear = true }),
       callback = M.refresh,
    })
    M.refresh()
@@ -95,7 +95,7 @@ end
 -- Statusline text: the time tracked today, then the open interval's tags.
 -- `opts.max` caps the tags' width (default 30), and with
 -- `opts.trunc_width` a window narrower than that shows the time alone. A
--- long interval is wrapped in TimewStatusLong, then `opts.hl` (the group
+-- long interval is wrapped in TumbleweedTimeStatusLong, then `opts.hl` (the group
 -- the section sits in) is restored.
 function M.section(opts)
    opts = opts or {}
@@ -103,7 +103,7 @@ function M.section(opts)
    if not iv then
       return ''
    end
-   local config = require('timew').config
+   local config = require('tumbleweed').config.time
    local worked = total()
    local icon = type(config.icon) == 'function' and config.icon(worked) or config.icon
    local text = icon .. ' ' .. cli.duration(worked)
@@ -121,7 +121,7 @@ function M.section(opts)
       text = text .. ' ' .. tags:gsub('%%', '%%%%')
    end
    if config.long and os.time() - iv.from >= config.long then
-      return '%#TimewStatusLong#' .. text .. (opts.hl and ('%#' .. opts.hl .. '#') or '%*')
+      return '%#TumbleweedTimeStatusLong#' .. text .. (opts.hl and ('%#' .. opts.hl .. '#') or '%*')
    end
    return text
 end

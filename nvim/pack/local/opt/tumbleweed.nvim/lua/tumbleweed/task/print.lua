@@ -1,4 +1,4 @@
--- task.print — a report on paper, typeset as a PDF by Typst.
+-- tumbleweed.task.print — a report on paper, typeset as a PDF by Typst.
 --
 -- What prints is the report on screen, from the tasks its buffer already
 -- holds, so the page matches the view (closed folds included); a report
@@ -8,7 +8,7 @@
 -- a checkbox per task. The PDF goes to the default viewer, or to
 -- `config.print.command` (such as { 'lp' }) to skip it.
 
-local cli = require('task.cli')
+local cli = require('tumbleweed.task.cli')
 
 local M = {}
 
@@ -106,13 +106,13 @@ local function document(report, filter, groups)
       filter = filter,
       generated = os.date('%A, %B ') .. tonumber(os.date('%d')) .. os.date(', %Y at %H:%M'),
       count = count,
-      paper = require('task').config.print.paper,
+      paper = require('tumbleweed').config.task.print.paper,
       groups = out,
    }
 end
 
 local function deliver(pdf)
-   local command = require('task').config.print.command
+   local command = require('tumbleweed').config.task.print.command
    if not command then
       return vim.ui.open(pdf)
    end
@@ -126,14 +126,14 @@ local function deliver(pdf)
 end
 
 local function typeset(report, filter, groups)
-   local template = vim.api.nvim_get_runtime_file('lua/task/print.typ', false)[1]
+   local template = vim.api.nvim_get_runtime_file('lua/tumbleweed/task/print.typ', false)[1]
    if not template then
-      return notify('Cannot find lua/task/print.typ', vim.log.levels.ERROR)
+      return notify('Cannot find lua/tumbleweed/task/print.typ', vim.log.levels.ERROR)
    end
    if vim.fn.executable('typst') == 0 then
       return notify('Printing needs typst on $PATH', vim.log.levels.ERROR)
    end
-   local dir = vim.fs.joinpath(vim.fn.stdpath('cache'), 'task')
+   local dir = vim.fs.joinpath(vim.fn.stdpath('cache'), 'tumbleweed')
    vim.fn.mkdir(dir, 'p')
    local base = vim.fs.joinpath(dir, (report:gsub('[^%w_-]', '_')))
    local json, pdf = base .. '.json', base .. '.pdf'
@@ -163,7 +163,7 @@ end
 -- Typeset a report buffer as `win` shows it: its report and filter, its
 -- tasks in their order, and its closed folds.
 function M.view(buf, win)
-   local snap = require('task.view').snapshot(buf, win)
+   local snap = require('tumbleweed.task.view').snapshot(buf, win)
    typeset(snap.report, snap.filter, snap.groups)
 end
 
@@ -171,7 +171,7 @@ end
 -- another window of this tab page (such as the panel). With none, the
 -- default report.
 function M.current()
-   local state = require('task.view').state
+   local state = require('tumbleweed.task.view').state
    local wins = vim.api.nvim_tabpage_list_wins(0)
    table.insert(wins, 1, vim.api.nvim_get_current_win())
    for _, win in ipairs(wins) do
@@ -180,7 +180,7 @@ function M.current()
          return M.view(buf, win)
       end
    end
-   M.report(require('task').config.report, '')
+   M.report(require('tumbleweed').config.task.report, '')
 end
 
 return M

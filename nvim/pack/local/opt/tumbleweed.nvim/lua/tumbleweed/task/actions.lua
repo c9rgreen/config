@@ -1,9 +1,9 @@
--- task.actions — changes made to tasks, shared by the report buffer, the
--- detail float and the picker. Each takes a list of tasks as exported (so
+-- tumbleweed.task.actions — changes made to tasks, shared by the report buffer, the
+-- task form and the picker. Each takes a list of tasks as exported (so
 -- toggles can read the current state) and refreshes every open report once
 -- Taskwarrior has finished.
 
-local cli = require('task.cli')
+local cli = require('tumbleweed.task.cli')
 
 local M = {}
 
@@ -24,26 +24,37 @@ local function finish(res, focus)
       notify(cli.message(res), vim.log.levels.ERROR)
    end
    cli.invalidate()
-   local view = require('task.view')
+   local view = require('tumbleweed.task.view')
    view.note_write()
    view.refresh_all({ focus = focus })
 end
 
 -- Run commands one after another and refresh once at the end, stopping at
--- the first failure.
-local function sequence(cmds, focus)
+-- the first failure. `cb(ok, message, done)` hears how it went, `done` being
+-- how many commands succeeded.
+function M.run_all(cmds, focus, cb)
    local i = 0
    local function step(res)
       if res and res.code ~= 0 then
-         return finish(res)
+         finish(nil)
+         return cb(false, cli.message(res), i - 1)
       end
       i = i + 1
       if i > #cmds then
-         return finish(nil, focus)
+         finish(nil, focus)
+         return cb(true, nil, #cmds)
       end
       cli.run(cmds[i], step)
    end
    step()
+end
+
+local function sequence(cmds, focus)
+   M.run_all(cmds, focus, function(ok, message)
+      if not ok then
+         notify(message, vim.log.levels.ERROR)
+      end
+   end)
 end
 
 local function plural(tasks)
@@ -114,7 +125,7 @@ function M.due(tasks)
    vim.ui.input({
       prompt = 'Due ' .. plural(tasks) .. ' (empty clears): ',
       default = current,
-      completion = "customlist,v:lua.require'task'.complete_date",
+      completion = "customlist,v:lua.require'tumbleweed.task'.complete_date",
    }, function(value)
       if not value then
          return
@@ -133,6 +144,36 @@ function M.set_due(tasks, value)
    sequence({ cmd(tasks, 'modify', 'due:' .. value) })
 end
 
+-- Pick the due date from a calendar. Each task keeps its time of day, and
+-- one with no due date gets the end of the day.
+function M.pick_due(tasks)
+   local calendar = require('tumbleweed.task.calendar')
+   calendar.open({
+      title = 'due',
+      at = cli.epoch(tasks[1].due),
+      cb = function(day)
+         if not day then
+            return
+         end
+         -- Tasks that get the same date share a command, and so an undo.
+         local cmds, by_date = {}, {}
+         for _, t in ipairs(tasks) do
+            local _, at = calendar.text(day, cli.epoch(t.due), true)
+            local date = os.date('%Y-%m-%dT%H:%M:%S', at)
+            if not by_date[date] then
+               by_date[date] = {}
+               cmds[#cmds + 1] = by_date[date]
+               by_date[date].date = date
+            end
+            table.insert(by_date[date], t)
+         end
+         sequence(vim.tbl_map(function(group)
+            return vim.list_extend(uuids(vim.list_slice(group)), { 'modify', 'due:' .. group.date })
+         end, cmds))
+      end,
+   })
+end
+
 -- Move each task's due date by `days` (negative is earlier), keeping its
 -- time of day. A task with no due date starts from the end of today.
 function M.shift_due(tasks, days)
@@ -149,9 +190,9 @@ function M.shift_due(tasks, days)
    sequence(cmds)
 end
 
--- Keys that set a due date in one stroke, for the report and the detail
--- float: { lhs, fn(tasks, count), desc }. Each date is the end of its day,
--- since today, tomorrow and day names mean midnight at the start.
+-- Keys that set a due date in one stroke, for the report:
+-- { lhs, fn(tasks, count), desc }. Each date is the end of its day, since
+-- today, tomorrow and day names mean midnight at the start.
 function M.due_keys()
    local keys = {}
    local function due(lhs, value, desc)
@@ -179,7 +220,7 @@ function M.tag(tasks)
    local current = #tasks == 1 and tasks[1].tags
    vim.ui.input({
       prompt = 'Tag ' .. plural(tasks) .. (current and (' (now ' .. table.concat(current, ' ') .. ')') or '') .. ': ',
-      completion = "customlist,v:lua.require'task'.complete_tag",
+      completion = "customlist,v:lua.require'tumbleweed.task'.complete_tag",
    }, function(line)
       if not line then
          return
@@ -243,7 +284,7 @@ function M.project(tasks)
          vim.ui.input({
             prompt = 'New project: ',
             default = current or '',
-            completion = "customlist,v:lua.require'task'.complete_project",
+            completion = "customlist,v:lua.require'tumbleweed.task'.complete_project",
          }, function(name)
             name = name and vim.trim(name)
             if name and name ~= '' then
@@ -255,6 +296,119 @@ function M.project(tasks)
       elseif choice then
          set(choice)
       end
+   end)
+end
+
+-- What renaming `old` to `new` does to the projects in `names`: a list of
+-- { from, to } for it and its subprojects, and the names that already belong
+-- to other projects, which it would be merged into. The order matters when
+-- one name is inside the other: renaming web to web.old has to move web.old
+-- out of the way first, and web.api to web the other way round.
+function M.renames(names, old, new)
+   local out, moving = {}, {}
+   for _, name in ipairs(names) do
+      if name == old or vim.startswith(name, old .. '.') then
+         out[#out + 1] = { name, new .. name:sub(#old + 1) }
+         moving[name] = true
+      end
+   end
+   local inward = vim.startswith(new, old .. '.')
+   table.sort(out, function(a, b)
+      if #a[1] ~= #b[1] then
+         return (#a[1] > #b[1]) == inward
+      end
+      return a[1] < b[1]
+   end)
+   local taken = vim.tbl_filter(function(name)
+      return not moving[name] and vim.iter(out):any(function(r) return r[2] == name end)
+   end, names)
+   return out, taken
+end
+
+-- Whether a filter names a project or one of its subprojects.
+local function names_project(filter, project)
+   for _, word in ipairs(cli.split((filter:gsub('[()]', ' ')))) do
+      local value = word:match('^pro%a*:(.*)$') or word:match('^pro%a*%.%a+:(.*)$')
+      if value == project or value and vim.startswith(value, project .. '.') then
+         return true
+      end
+   end
+   return false
+end
+
+-- Contexts are defined in the shell and are not changed here, so say which
+-- ones still filter by a renamed project.
+local function check_contexts(old)
+   cli.context(function(_, _, conf)
+      local stale = {}
+      for k, filter in pairs(conf) do
+         local name = k:match('^context%.(.+)%.read$') or k:match('^context%.(.+)%.write$')
+            or k:match('^context%.([^.]+)$')
+         if name and not vim.tbl_contains(stale, name) and names_project(filter, old) then
+            stale[#stale + 1] = name
+         end
+      end
+      if #stale > 0 then
+         table.sort(stale)
+         notify(('Still filtering by %s: context %s'):format(old, table.concat(stale, ', ')), vim.log.levels.WARN)
+      end
+   end)
+end
+
+-- Rename a project and its subprojects on every task, finished ones
+-- included. Without `new`, ask for it.
+function M.rename_project(old, new)
+   if not new then
+      return vim.ui.input({
+         prompt = 'Rename ' .. old .. ' to: ',
+         default = old,
+         completion = "customlist,v:lua.require'tumbleweed.task'.complete_project",
+      }, function(name)
+         if name then
+            M.rename_project(old, name)
+         end
+      end)
+   end
+   new = vim.trim(new)
+   if new == '' or new == old then
+      return notify('No changes')
+   end
+   -- Taskwarrior lists the projects of tasks in every state here.
+   cli.run({ '_unique', 'project' }, function(res)
+      if res.code ~= 0 then
+         return notify(cli.message(res), vim.log.levels.ERROR)
+      end
+      local renames, taken = M.renames(vim.split(res.stdout, '\n', { trimempty = true }), old, new)
+      if #renames == 0 then
+         return notify('No project ' .. old, vim.log.levels.WARN)
+      end
+      if #taken > 0 and vim.fn.confirm(
+            ('%s already exists. Merge %s into it? They cannot be told apart afterwards.'):format(
+               table.concat(taken, ', '), old), '&Yes\n&No', 2) ~= 1 then
+         return
+      end
+      -- count, unlike modify, keeps to the active context unless told not to.
+      local count_args = { 'rc.context=' }
+      for i, r in ipairs(renames) do
+         if i > 1 then
+            count_args[#count_args + 1] = 'or'
+         end
+         count_args[#count_args + 1] = 'project.is:' .. r[1]
+      end
+      count_args[#count_args + 1] = 'count'
+      cli.run(count_args, function(count)
+         M.run_all(vim.tbl_map(function(r)
+            return { 'project.is:' .. r[1], 'modify', 'project:' .. r[2] }
+         end, renames), nil, function(ok, message, done)
+            if not ok then
+               return notify(('Renamed %d of %d projects: %s'):format(done, #renames, message), vim.log.levels.ERROR)
+            end
+            local n = tonumber(vim.trim(count.stdout or '')) or 0
+            notify(('Renamed %s to %s: %d task%s%s'):format(old, new, n, n == 1 and '' or 's',
+               #renames > 1 and (' in %d projects'):format(#renames) or ''))
+            check_contexts(old)
+         end)
+      end)
    end)
 end
 
@@ -291,7 +445,7 @@ function M.edit(tasks)
    local title = ' task edit: ' .. t.description:gsub('[\r\n]+', ' ') .. ' '
    local win = vim.api.nvim_open_win(buf, true, float_config(title))
    vim.wo[win].winhighlight = 'NormalFloat:Normal'
-   local augroup = vim.api.nvim_create_augroup('task.edit.' .. buf, { clear = true })
+   local augroup = vim.api.nvim_create_augroup('tumbleweed.task.edit.' .. buf, { clear = true })
 
    local function close()
       pcall(vim.api.nvim_del_augroup_by_id, augroup)
@@ -542,45 +696,30 @@ function M.modify(tasks)
    end
 end
 
--- Add a task from a line of Taskwarrior input. The new task's UUID comes
--- back so the report cursor can land on it.
+-- Add a task from a line of Taskwarrior input, in `opts.project` unless the
+-- line names another. The new task's UUID comes back so the report cursor
+-- can land on it. `opts.cb(ok, message)` is told how it went, and takes over
+-- reporting a failure.
 function M.add_line(line, opts)
    opts = opts or {}
-   local args = cli.split(line)
-   if #args == 0 then
-      return
+   local args = { 'rc.verbose=new-uuid', 'add' }
+   if opts.project then
+      -- First, so that a project: in the line wins.
+      args[#args + 1] = 'project:' .. opts.project
    end
-   cli.run(vim.list_extend({ 'rc.verbose=new-uuid', 'add' }, args), function(res)
+   cli.run(vim.list_extend(args, cli.split(line)), function(res)
       if res.code ~= 0 then
+         if opts.cb then
+            return opts.cb(false, cli.message(res))
+         end
          return finish(res)
       end
-      local uuid = res.stdout:match('(%x+%-%x+%-%x+%-%x+%-%x+)')
       if opts.notify then
          notify('Added: ' .. line)
       end
-      finish(nil, uuid)
-   end)
-end
-
-local ADD_COMPLETION = "customlist,v:lua.require'task'.complete_input"
-
--- Prompt for a new task, starting from `default` (such as "project:web ").
-function M.add(default)
-   vim.ui.input({ prompt = 'Add: ', default = default, completion = ADD_COMPLETION }, function(line)
-      if line then
-         M.add_line(line)
-      end
-   end)
-end
-
--- The quick add: type the description (attributes and tags are allowed
--- too) and the task goes into `project`. The project comes first, so a
--- project: typed in the prompt still wins.
-function M.quick_add(project)
-   local prompt = project and ('New task in ' .. project .. ': ') or 'New task: '
-   vim.ui.input({ prompt = prompt, completion = ADD_COMPLETION }, function(line)
-      if line and vim.trim(line) ~= '' then
-         M.add_line((project and ('project:' .. project .. ' ') or '') .. line)
+      finish(nil, res.stdout:match('(%x+%-%x+%-%x+%-%x+%-%x+)'))
+      if opts.cb then
+         opts.cb(true)
       end
    end)
 end

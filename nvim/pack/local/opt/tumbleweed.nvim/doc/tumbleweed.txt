@@ -1,0 +1,782 @@
+*tumbleweed.txt*  Taskwarrior and Timewarrior in Neovim
+
+==============================================================================
+CONTENTS                                                          *tumbleweed*
+
+  1. Introduction ........................ |tumbleweed-intro|
+  2. Commands ............................ |tumbleweed-commands|
+  3. Global mappings ..................... |tumbleweed-mappings|
+  4. Report buffers ...................... |tumbleweed-task-report|
+  5. Report keys ......................... |tumbleweed-task-report-keys|
+  6. Adding tasks ........................ |tumbleweed-task-capture|
+  7. Due dates ........................... |tumbleweed-task-due|
+  8. Date picker ......................... |tumbleweed-task-calendar|
+  9. Prompts ............................. |tumbleweed-task-prompts|
+ 10. Task form ........................... |tumbleweed-task-form|
+ 11. Picker .............................. |tumbleweed-task-picker|
+ 12. Printing ............................ |tumbleweed-task-print|
+ 13. Syncing and refreshing .............. |tumbleweed-task-sync|
+ 14. Tracked time ........................ |tumbleweed-time|
+ 15. Configuration ....................... |tumbleweed-config|
+ 16. Highlights .......................... |tumbleweed-highlights|
+ 17. Lua API ............................. |tumbleweed-api|
+ 18. Files ............................... |tumbleweed-files|
+
+==============================================================================
+1. INTRODUCTION                                             *tumbleweed-intro*
+
+Tumbleweed works with Taskwarrior and Timewarrior from Neovim. It has two
+halves:
+
+- |:Task| shows Taskwarrior reports, changes tasks from them and adds new
+  ones (|tumbleweed-task-capture|).
+- |:Timew| shows tracked time, edits it, and switches what is being tracked
+  (|tumbleweed-time|).
+
+The command line tools are the only stores: views are read from `task export`
+and `timew export`, and every change is a `task` or `timew` command. The shell
+and Neovim therefore always agree. Starting a task starts tracking its time
+only if Taskwarrior's on-modify Timewarrior hook is installed.
+
+Commands run without a shell. Taskwarrior gets fixed overrides (no color, no
+verbosity, no confirmations, `rc.bulk=0`), so the plugin output stays stable
+whatever your taskrc says. The plugin asks its own questions before it
+deletes a task. It addresses tasks by UUID, because Taskwarrior renumbers IDs.
+
+The taskrc is the one that the fish `task` wrapper uses:
+~/.config/task/taskrc.dark or taskrc.light, picked by 'background'.
+$TASKRC, when it is set, takes precedence. See |tumbleweed-config|.
+
+Requirements:
+- Taskwarrior 3 on $PATH, and Timewarrior for the time half.
+- mini.pick, for the pickers and the fuzzy project choice. Without it,
+  project choice uses |vim.ui.select()|.
+- typst on $PATH, for printing (|tumbleweed-task-print|).
+
+==============================================================================
+2. COMMANDS                                              *tumbleweed-commands*
+
+                                                                       *:Task*
+:Task [report] [filter]
+        Open a report buffer (|tumbleweed-task-report|). [report] is any
+        Taskwarrior report name, "next" by default
+        (|tumbleweed-task-config-report|). The rest of the line is a
+        Taskwarrior filter:
+>
+            :Task
+            :Task list +work
+            :Task all project:home status:pending
+<
+        If a buffer already shows the same report and filter, Neovim goes to
+        its window or shows it again. The report replaces the current
+        buffer, and |tumbleweed-task-report-q| brings that buffer back. A
+        modifier opens it in a split instead:
+>
+            :vertical Task
+            :botright Task waiting
+            :tab Task
+<
+        Tab completes report names, attribute names, projects, tags,
+        priorities, recurrences and dates.
+
+                                                                   *:Task-add*
+:Task add {input}
+        Add a task, as `task add {input}` does, and report it:
+>
+            :Task add Call Bob due:fri +phone pri:H
+<
+:Task add
+        Without {input}, open the capture float (|tumbleweed-task-capture|).
+
+                                                               *:Task-context*
+:Task context {name}
+        Switch to a Taskwarrior context, as `task context {name}` does.
+        "none" clears it. Tab completes the defined contexts.
+:Task context
+        Without {name}, pick a context with |vim.ui.select()|. The active
+        one is marked, and "none" is listed while one is active.
+
+        Taskwarrior writes the choice to the taskrc (or to
+        |tumbleweed-task-config-context_taskrc|), so the shell follows
+        it, and a context set in the shell applies here. Reports, the
+        picker and printing all show the context's read filter combined
+        with their own (Taskwarrior skips it for `task export`, so the
+        plugin adds it), except reports with `report.{name}.context=0`.
+        New tasks get its write filter, as `task add` does. Contexts are
+        defined in the shell: `task context define {name} {filter}`.
+
+                                                                *:Task-rename*
+:Task rename {project} [{name}]
+        Rename a project on every task, finished and deleted ones included.
+        Its subprojects follow: renaming "web" to "site" also renames
+        "web.api" to "site.api". Without {name}, prompt for it. Quote names
+        that contain spaces. If {name} is already a project, the plugin asks
+        before it merges the two.
+
+        `task undo` takes back one project at a time, so undo once for each
+        project and subproject. Tracked time keeps its tags. Contexts are
+        not changed, but the plugin tells you which ones still filter by the
+        old name.
+
+                                                                 *:Task-print*
+:Task print [report] [filter]
+        Typeset the report as a PDF (|tumbleweed-task-print|).
+
+                                                                      *:Timew*
+:Timew [range] [tags]
+        Open the intervals in a range (|tumbleweed-time-range|), today by
+        default, narrowed to those that have every tag:
+>
+            :Timew
+            :Timew lastweek
+            :Timew 2026-09 work "Fix the sink"
+<
+:Timew start [tags]
+        Start tracking now. Without tags, prompt for them.
+:Timew stop|continue|cancel|track|undo [args]
+        Run that `timew` command and show what it says.
+:Timew chart [day|week|month] [range] [tags]
+        Show timew's own chart, in color. The default is the week.
+
+==============================================================================
+3. GLOBAL MAPPINGS                                       *tumbleweed-mappings*
+
+The plugin sets none. This config sets these in lua/plugins/tumbleweed.lua.
+
+Key          Action ~
+<leader>a    Add tasks from any buffer (|tumbleweed-task-capture|).
+<leader>t    Open the default report in a new tab page (|:tab| |:Task|), or
+             go to the one already open.
+<leader>j    Open or close the task panel: the default report across the
+             bottom of the tab page, |tumbleweed-task-config-panel_height|
+             rows high. It works like |:copen| and |:cclose|, and it keeps
+             its height when other windows open, close or are equalized.
+<leader>T    Open the task picker (|tumbleweed-task-picker|).
+<leader>P    Print the default report (|tumbleweed-task-print|).
+<leader>w    Open today's intervals (|tumbleweed-time|).
+<leader>W    Open the Timewarrior picker (|tumbleweed-time-picker|).
+
+==============================================================================
+4. REPORT BUFFERS                                     *tumbleweed-task-report*
+
+A report buffer shows one report, narrowed by an optional filter. Its name is
+"tumbleweed://task/{report} {filter} @{context}", where @{context} is the
+active context (|:Task-context|), and its 'filetype' is "tumbleweed-task".
+
+The tasks keep the report's own sort order and are grouped by project. Each
+group is a fold under a project line that shows the number of tasks. Groups
+are listed in the order of their first task, so the most urgent project comes
+first. Tasks with no project are under "(no project)".
+
+A task line holds:
+- A density cell for urgency: █ 15 or more, ▓ 10 or more, ▒ 5 or more, ░
+  above zero, blank otherwise.
+- The description, and then its tags. Started tasks are highlighted.
+- At the right edge: the priority, the time until the due date (3h, 2d, -1w,
+  where a negative time is in the past) and the urgency value. Overdue dates
+  and dates due within two days are highlighted (|tumbleweed-highlights|).
+
+When the report refreshes, each window keeps its cursor on the same task and
+keeps its closed folds closed. After a change, the cursor goes to the task
+that changed (a new task, for example).
+
+==============================================================================
+5. REPORT KEYS                                   *tumbleweed-task-report-keys*
+
+Keys act on the task under the cursor. Keys marked • also act on every task
+in a Visual selection. Press ? in a report to show this list in a float.
+
+Key        Action ~
+<CR>       Edit the task in a form (|tumbleweed-task-form|). On a project
+           line, open or close its fold.
+n          Add tasks to the project under the cursor
+           (|tumbleweed-task-capture|).
+a          The same, but each line starts with "project:{project} ".
+d        • Mark done.
+s        • Start the task, or stop it if it is started. With Taskwarrior's
+           on-modify Timewarrior hook, this also starts and stops tracking.
+D        • Set or clear the due date with a prompt
+           (|tumbleweed-task-prompts|).
+C        • Pick the due date from a calendar (|tumbleweed-task-calendar|).
+w{x}     • Set the due date in one key (|tumbleweed-task-due|).
+> <      • Move the due date one day later or earlier (|tumbleweed-task-due|).
+P        • Set the project (|tumbleweed-task-prompts|).
+R          Rename the project under the cursor and its subprojects, on every
+           task (|:Task-rename|).
+t        • Add tags, or remove them with -tag (|tumbleweed-task-prompts|).
+m        • Modify (|tumbleweed-task-prompts|).
+e          Edit the task in $EDITOR with `task edit`, in a floating
+           terminal. The float closes when the editor quits. If Taskwarrior
+           fails, the float stays open to show the error, and q closes it.
+A        • Annotate.
++        • Raise the priority one step: none, L, M, H.
+-        • Lower the priority one step.
+x        • Delete, after you confirm.
+u          Undo the last change (`task undo`).
+gx         Open the first link in the task's annotations, with
+           |vim.ui.open()|.
+/          Change the filter. The buffer name changes to match.
+c          Switch context (|:Task-context|).
+r          Refresh. This also clears the cached project, tag and report
+           lists.
+S          Sync with the server (|tumbleweed-task-sync|).
+p          Print this report, with its filter, as a PDF
+           (|tumbleweed-task-print|).
+q                                                   *tumbleweed-task-report-q*
+           Close the report: go back to the buffer that the report replaced
+           in this window, or close the window if the report opened in a
+           split.
+?          Show these keys.
+
+The report uses 'foldmethod' "expr", so the usual fold commands (|za|, |zM|,
+|zR|) open and close project groups.
+
+==============================================================================
+6. ADDING TASKS                                      *tumbleweed-task-capture*
+
+<leader>a, n and a in a report, and |:Task-add| without input open a small
+float to type new tasks in. A line is `task add` input: the description with
+attributes and tags anywhere in it.
+>
+    Call Bob due:fri project:home +phone pri:H
+<
+While you type:
+- The attributes and tags that Taskwarrior takes out of the description are
+  highlighted. Abbreviations work as they do in the shell: two letters or
+  more that fit only one attribute (pro:, du:).
+- Projects and tags pop up as you type. After "project:" or "+", a name
+  matches on any part of it, whatever the case. A plain word brings up the
+  projects and tags that it starts, so "ho" offers "project:home" without the
+  prefix. Names in use come first, then those that only finished tasks have.
+- Attribute names, priorities, recurrences and dates pop up as well.
+- A line under the text shows the task that you will get. Dates are resolved
+  by Taskwarrior and shown in full. A value that is not a date is marked as
+  an error before you add the task. The preview also shows surprises, such as
+  "re: invoice", where Taskwarrior reads "re:" as "recur:". Everything after
+  a bare "--" is description.
+
+<CR> adds the task and empties the float for the next one. Every line that is
+not blank is a task, so you can paste a list and add it whole. If Taskwarrior
+refuses a line, that line and the ones after it come back with the reason. An
+open report moves its cursor to the new task.
+
+n in a report puts each task in the project under the cursor, which the title
+names. A project: in the line takes precedence. a starts each line with that
+project as text that you can change. The title also names the active context
+(|:Task-context|), whose write filter Taskwarrior applies.
+
+Key          Action ~
+<CR>         Add every line. With nothing typed, close the float.
+<Tab>        Next candidate. A single candidate is accepted. Without a popup,
+             open it.
+<S-Tab>      Previous candidate.
+<C-d>        Pick a date from a calendar (|tumbleweed-task-calendar|).
+<C-c>        Close the float and discard the text.
+q <Esc>      The same, in Normal mode.
+
+The 'filetype' is "tumbleweed-capture". See |tumbleweed-task-config-capture|.
+
+==============================================================================
+7. DUE DATES                                             *tumbleweed-task-due*
+
+The w keys set the due date in one key. They work in a report, also on
+a Visual selection. Each date is the end of its day
+(23:59:59). Taskwarrior's "today", "tomorrow" and day names mean midnight at
+the start of the day, so a task set to "due:today" is overdue immediately.
+
+Key        Due                          Taskwarrior value ~
+wd         End of today                 eod
+wt         End of tomorrow              eod+1d
+ww         End of the work week         eoww   (Friday)
+wm         End of next Monday           monday+1d-1s
+wn         A week from today            eod+1wk
+wM         End of the month             eom
+w1 .. w9   End of the day, 1 to 9       eod+1d .. eod+9d
+           days from now
+wx         Remove the due date          (empty)
+
+On a Monday, "wm" means the Monday after today, because Taskwarrior day
+names always mean the next occurrence. On a Friday, "ww" means today.
+
+                                                   *tumbleweed-task-due-shift*
+>          Move the due date [count] days later.
+<          Move the due date [count] days earlier.
+
+Each task keeps its own time of day, and the move is in calendar days, so a
+change to or from daylight saving time does not change the clock time. With
+a Visual selection, each task moves from its own due date. A task with no
+due date starts from the end of today, so ">" makes it due tomorrow.
+Examples: "3>" makes a task due three days later. "V}2<" makes every task
+in the paragraph due two days earlier.
+
+For any other date, press D, which opens the due-date prompt
+(|tumbleweed-task-prompts|).
+
+==============================================================================
+8. DATE PICKER                                      *tumbleweed-task-calendar*
+
+C in a report, and <C-d> in the task form and the capture float, open a
+calendar at the cursor. Days with pending tasks due are marked. The border
+names the selected day and counts what is due on it.
+
+Weeks and dates follow ISO 8601, whatever `rc.weekstart` says. Weeks start on
+Monday and are numbered on the left (W01 to W53). Week 1 is the week with the
+year's first Thursday, so the days around New Year can be in a week of the
+other year.
+
+In a report, C sets the due date, also of every task in a Visual selection.
+In the form, <C-d> sets the date on the current line, or the due date from
+any other line. In the capture float it changes the date at the cursor, or
+else the due date, which it adds if there is none.
+
+A date keeps the time of day that it had. A new due date is the end of the
+day (23:59), as with the w keys (|tumbleweed-task-due|). Other new dates have
+no time.
+
+Key          Action ~
+h l          Previous or next day. The arrow keys work too.
+k j          Previous or next week.
+[ ]          Previous or next month.
+{ }          Previous or next year.
+0 $          Monday or Sunday of the week.
+t            Today.
+<CR>         Pick the day.
+q <Esc>      Cancel. Leaving the calendar does the same.
+
+The movements take a [count]. A click selects a day, and a double-click picks
+it. A click on a week number selects its Monday. The 'filetype' is
+"tumbleweed-calendar".
+
+==============================================================================
+9. PROMPTS                                           *tumbleweed-task-prompts*
+
+The prompts use |vim.ui.input()|, so they take on any input UI that you
+install. The prompt names the task, or the number of tasks in a selection.
+A prompt that would change nothing says "No changes" and runs no command.
+
+Due date (D) ~
+    With one task, the prompt starts from the task's current due date. An
+    empty answer removes the date. Any Taskwarrior date is valid
+    ("fri", "eom", "2027-01-15T09:00"). Tab completes the named dates.
+
+Tags (t) ~
+    Bare words and +words add tags. -words remove tags. "work urgent" and
+    "+work +urgent" do the same thing. With one task, the prompt shows its
+    current tags. Tab completes the tags in use.
+
+Project (P) ~
+    Choose from the projects in use, matched with mini.pick when it is
+    installed. The current project is in the prompt, not in the list.
+    "New project…" asks for a name and starts from the current project, so
+    adding ".sub" is quick. "No project" removes the project.
+
+Modify (m) ~
+    With one task, the prompt holds the task as Taskwarrior input: the
+    description, then project, priority, due, scheduled, wait, until and
+    recur, then +tags. Edit it as text. When you delete an attribute or tag
+    from the line, the plugin removes it from the task. Unique prefixes of
+    attribute names (pro:) and UDAs are recognized. -word options pass
+    through unchanged.
+    With a selection, the prompt is empty. The modifications that you type
+    apply to every selected task, as `task <uuids> modify ...` does.
+
+Annotate (A) ~
+    The annotation text.
+
+==============================================================================
+10. TASK FORM                                           *tumbleweed-task-form*
+
+<CR> on a task in a report, in the picker or on an interval opens the task as
+a form in a float, read fresh from Taskwarrior. The first line is the
+description. Below it is a line for each attribute, the tags, the annotations
+and a blank "note" line for a new annotation.
+
+Edit it as text, with the usual commands. The labels are not part of the
+text, so |cc| and |D| change only the value. An empty value, or a deleted
+line, removes the attribute, and |u| brings it back. A line that you open
+anywhere is a new annotation. Other attributes, such as a UDA, are listed when
+the task has them.
+
+Projects, tags, priorities, dates and recurrences complete as you type
+(|tumbleweed-task-capture|). Each date shows the day that it means, and a
+value that is not a date is marked.
+
+Only what you changed is saved, as one `task modify`. An annotation that you
+edit is removed and added again, so its date becomes today. If Taskwarrior
+refuses a value, the form stays open and shows the reason.
+
+Key        Action ~
+<CR>       Save and close, in Normal and Insert mode.
+<Tab>      Next field. With the popup open, the next candidate.
+<S-Tab>    Previous field or candidate.
+<C-d>      Pick a date from a calendar (|tumbleweed-task-calendar|).
+<C-n>      In Insert mode, list every value for the field.
+q <Esc>    Close, in Normal mode. If something changed, ask whether to save.
+gd         Mark done.
+gs         Start or stop.
+ge         Edit in $EDITOR with `task edit`.
+gx         Open the link on this line, or the first in the annotations.
+
+|:w| saves and stays, and |:q!| discards the changes. The form closes when you
+leave it, unless something has changed. Its 'filetype' is "tumbleweed-form".
+
+==============================================================================
+11. PICKER                                            *tumbleweed-task-picker*
+
+<leader>T, or `require('tumbleweed.task.pick').open()`, opens a mini.pick
+picker over the tasks of |tumbleweed-task-config-picker_report|, most urgent
+first. Each item shows the project, description, tags and time until the due
+date. The preview shows all of its attributes.
+
+Key        Action ~
+<CR>       Open the task as a form (|tumbleweed-task-form|).
+<C-x>      Mark or unmark a task (mini.pick).
+<M-CR>     Choose an action for the marked tasks: done, start or stop,
+           raise or lower priority, due date, project, tag, modify, edit,
+           annotate or delete.
+
+`open()` takes an optional table: { report = "...", filter = "..." }.
+
+==============================================================================
+12. PRINTING                                           *tumbleweed-task-print*
+
+|:Task-print|, p in a report and <leader>P typeset a report as
+a PDF with Typst. The tasks come from the same export as the report buffer
+and are grouped by project in the same order. Each task gets a checkbox, its
+priority, tags, annotations, and scheduled and due dates. The dates are
+absolute and in local time, because a relative date such as "2d" is wrong
+on paper the next day. Overdue dates and dates due soon are marked.
+
+The PDF is written to stdpath("cache")/tumbleweed/{report}.pdf. It opens in the
+default viewer, or it goes to |tumbleweed-task-config-print| `command`.
+
+==============================================================================
+13. SYNCING AND REFRESHING                              *tumbleweed-task-sync*
+
+S in a report runs `task sync` with the server set in your taskrc. The
+plugin tells you when the sync starts and when it ends.
+
+The plugin also syncs every |tumbleweed-task-config-sync_interval| seconds
+without a message. It reports a failure only when the last sync succeeded, so
+being offline does not raise an error every few minutes.
+
+Open reports refresh after every change made from Neovim. While a report is
+open, the plugin also watches the task database and the taskrc, and
+refreshes the reports when something else (the shell, a sync, another
+Neovim) writes to the database or switches context. Turn this off with
+|tumbleweed-task-config-watch|.
+
+==============================================================================
+14. TRACKED TIME                                             *tumbleweed-time*
+
+|:Timew| lists the intervals of a range, grouped by day. Each day is a fold
+with its total. Gaps between intervals that are longer than
+|tumbleweed-time-config-gap| get a line of their own. The buffer refreshes
+after every change, also one made in the shell or by Taskwarrior's hook. Its
+name is "tumbleweed://time/{range} {tags}" and its 'filetype' is
+"tumbleweed-time".
+
+Keys act on the interval under the cursor. Keys marked • also act on every
+interval in a Visual selection. Press ? to show this list in a float.
+
+Key        Action ~
+<CR>       Open the task that the interval was tracked for as a form
+           (|tumbleweed-task-form|). On a day, open or close its fold.
+s          Stop the open interval, or start these tags now.
+c          Continue this interval now.
+n          Start new tags now.
+t        • Add tags.
+T          Replace the tags.
+A        • Annotate. An empty answer clears the annotation.
+m          Change the start and end, as "HH:MM - HH:MM" or with dates.
++ -      • Lengthen or shorten by |tumbleweed-time-config-step|.
+J          Join with the next interval.
+S        • Split in half.
+f          Fill the gap under the cursor.
+x        • Delete.
+u          Undo the last change (`timew undo`).
+[ ]        Go to the previous or next range of the same length.
+/          Change the range and tags.
+r          Refresh.
+q          Close.
+?          Show these keys.
+
+                                                       *tumbleweed-time-range*
+A range is one of these, with or without timew's leading colon:
+- day, today, yesterday, week, lastweek, fortnight, month, lastmonth,
+  quarter, lastquarter, year, lastyear
+- a weekday name: the latest one before today
+- 7d or 2w: the last days or weeks, up to today
+- 2026-09 (a month) or 2026-09-21 (a day)
+- 2026-09-01 - 2026-09-15, also with "to" or "until". The end is exclusive,
+  as it is for timew.
+
+                                                      *tumbleweed-time-picker*
+<leader>W, or `require('tumbleweed.time.pick').open()`, picks from the tag
+sets tracked in the last |tumbleweed-time-config-pick_days| days, the most
+recent first. <CR> starts the set now. <C-o> starts the tags typed in the
+prompt instead.
+
+                                                      *tumbleweed-time-status*
+`require('tumbleweed.time.status').section({opts})` returns the time tracked
+today and the tags of the open interval, for a statusline, or "" when nothing
+is tracked. {opts} takes `max` (the width of the tags, default 30),
+`trunc_width` (a narrower window shows only the time) and `hl` (the group to
+go back to after a warning). An interval open for longer than
+|tumbleweed-time-config-long| is shown as a warning, with one notification.
+
+==============================================================================
+15. CONFIGURATION                                          *tumbleweed-config*
+
+The defaults are in lua/tumbleweed/init.lua. To change them:
+>lua
+    require('tumbleweed').setup({
+      task = { report = 'list', print = { command = { 'lp' } } },
+      time = { range = 'week' },
+    })
+<
+setup() merges the options into the current ones and restarts the periodic
+sync.
+
+Options in `task` ~
+
+                                               *tumbleweed-task-config-report*
+report          string (default "next")
+                The report for a bare |:Task|, <leader>t and <leader>j.
+
+                                        *tumbleweed-task-config-picker_report*
+picker_report   string (default "next")
+                The report that the picker lists.
+
+                                         *tumbleweed-task-config-panel_height*
+panel_height    number (default 10)
+                Rows in the task panel (<leader>j).
+
+                                            *tumbleweed-task-config-powerline*
+powerline       boolean (default true)
+                Draw the report's window bar as blocks joined by powerline
+                glyphs, which the font must have.
+
+                                                *tumbleweed-task-config-watch*
+watch           boolean (default true)
+                Refresh open reports when something else writes the task
+                database or switches context.
+
+                                            *tumbleweed-task-config-auto_sync*
+auto_sync       boolean (default true)
+                Sync with the server periodically.
+
+                                        *tumbleweed-task-config-sync_interval*
+sync_interval   number (default 300)
+                Seconds between periodic syncs.
+
+                                                *tumbleweed-task-config-print*
+print           table (default { paper = "us-letter", command = nil })
+                `paper` is a Typst paper name. `command` is a list such as
+                { "lp" } that receives the PDF path as its last argument.
+                nil opens the PDF in the default viewer.
+
+                                              *tumbleweed-task-config-capture*
+capture         table (default { width = 72, keep_open = true })
+                The capture float (|tumbleweed-task-capture|): its width, and
+                whether it stays open for the next task after an add.
+
+                                               *tumbleweed-task-config-taskrc*
+taskrc          string, function or nil
+                The taskrc to use, as a path or a function that returns a
+                path. The default returns $TASKRC if it is set, otherwise
+                ~/.config/task/taskrc.{background} if that file exists. nil
+                leaves $TASKRC as it is.
+
+                                       *tumbleweed-task-config-context_taskrc*
+context_taskrc  string, function or nil
+                The file that switching context writes `context=` to, as a
+                path or a function that returns a path. Taskwarrior only
+                writes to $TASKRC itself, so set this when contexts live in
+                a file the taskrc includes: switching runs with this file as
+                $TASKRC and the taskrc's data location, and the watcher
+                follows this file. The default returns
+                ~/.config/task/contexts.rc if that file exists. nil writes
+                to the taskrc.
+
+Options in `time` ~
+
+                                                *tumbleweed-time-config-range*
+range           string (default "day")
+                The range for a bare |:Timew|.
+
+                                                   *tumbleweed-time-config-db*
+db              string or nil (default nil)
+                The Timewarrior directory. nil finds it as timew does.
+
+                                                *tumbleweed-time-config-watch*
+watch           boolean (default true)
+                Refresh views and the statusline when something else writes
+                the data.
+
+                                                 *tumbleweed-time-config-long*
+long            number or nil (default 14400)
+                Seconds after which the open interval is flagged. nil never
+                flags it.
+
+                                                 *tumbleweed-time-config-step*
+step            string (default "15min")
+                What + and - lengthen and shorten by.
+
+                                                  *tumbleweed-time-config-gap*
+gap             number (default 300)
+                Gaps shorter than this many seconds get no line.
+
+                                          *tumbleweed-time-config-taskwarrior*
+taskwarrior     boolean (default true)
+                <CR> on an interval opens its task.
+
+                                            *tumbleweed-time-config-pick_days*
+pick_days       number (default 30)
+                How many days back the picker looks for tag sets.
+
+                                                 *tumbleweed-time-config-icon*
+icon            string or function
+                The statusline icon, or a function that gets the seconds
+                tracked today and returns one. The default is a clock face
+                whose hand moves every five minutes.
+
+==============================================================================
+16. HIGHLIGHTS                                         *tumbleweed-highlights*
+
+The groups are default links, so a colorscheme can set them. They are linked
+again after every |:colorscheme|.
+
+Group                         Default link      Used for ~
+TumbleweedTaskProject         Title             Project lines
+TumbleweedTaskCount           Comment           Task count on a project line
+TumbleweedTaskUrgency         Special           Density cell
+TumbleweedTaskUrgencyValue    Comment           Urgency value
+TumbleweedTaskTag             Comment           Tags
+TumbleweedTaskActive          DiagnosticOk      Started tasks
+TumbleweedTaskOverdue         DiagnosticError   Due date in the past
+TumbleweedTaskDueSoon         DiagnosticWarn    Due within two days
+TumbleweedTaskDue             Comment           Other due dates
+TumbleweedTaskPriorityH       DiagnosticError   Priority H
+TumbleweedTaskPriorityM       DiagnosticWarn    Priority M
+TumbleweedTaskPriorityL       DiagnosticHint    Priority L
+TumbleweedTaskEmpty           Comment           "No matching tasks"
+TumbleweedTaskError           DiagnosticError   Taskwarrior errors in a report
+TumbleweedTaskHelpKey         Special           Keys in the ? float
+TumbleweedTaskHelpNote        Comment           Note in the ? float
+TumbleweedTaskCaptureText     Normal            Description, in the preview
+TumbleweedTaskCaptureAttr     Special           Attributes, as they are typed
+TumbleweedTaskCaptureTag      Identifier        +tags, as they are typed
+TumbleweedTaskCaptureDate     Number            Resolved dates, in the preview
+TumbleweedTaskCaptureHint     Comment           Example and separators
+TumbleweedTaskCalendarHeader  Comment           Names of the days
+TumbleweedTaskCalendarWeek    LineNr            Week numbers
+TumbleweedTaskCalendarToday   Title             Today
+TumbleweedTaskCalendarSelected IncSearch         The selected day
+TumbleweedTaskCalendarWeekend Comment           Saturdays and Sundays
+TumbleweedTaskCalendarOther   NonText           Days of other months
+TumbleweedTaskCalendarDue     DiagnosticWarn    Days with tasks due
+TumbleweedTimeDay             Title             Day lines
+TumbleweedTimeDayTotal        Comment           Total on a day line
+TumbleweedTimeTitle           Special           Range in the title
+TumbleweedTimeTag             Comment           Tags in the title
+TumbleweedTimeTotal           Special           Total in the title
+TumbleweedTimeTime            Number            Start and end times
+TumbleweedTimeClipped         Comment           Times outside the day
+TumbleweedTimeTags            Normal            Tags of an interval
+TumbleweedTimeAnnotation      Comment           Annotations
+TumbleweedTimeDuration        Comment           Durations
+TumbleweedTimeActive          DiagnosticOk      The open interval
+TumbleweedTimeGap             NonText           Gaps
+TumbleweedTimeEmpty           Comment           "No tracked time"
+TumbleweedTimeError           DiagnosticError   Timewarrior errors
+TumbleweedTimeHelpKey         Special           Keys in the ? float
+TumbleweedTimeStatusLong      (computed)        A long interval, statusline
+
+==============================================================================
+17. LUA API                                                   *tumbleweed-api*
+
+require('tumbleweed')
+    .setup({opts})                Configure (|tumbleweed-config|).
+    .config                       The current options, in `task` and `time`.
+
+require('tumbleweed.task')
+    .command({args}, {mods})      Run |:Task| with an argument string.
+
+require('tumbleweed.task.capture')
+    .open([{opts}])               Open the capture float. {opts} takes
+                                  `project`, for every task that does not
+                                  name one, and `default`, the text that
+                                  each task starts with.
+
+require('tumbleweed.task.view')
+    .open({report}, {filter}, {mods})
+                                  Open a report buffer.
+    .panel({report}, {filter}, {height})
+                                  Open or close the task panel.
+    .refresh_all()                Refresh every open report.
+
+require('tumbleweed.task.pick')
+    .open([{opts}])               Open the picker (|tumbleweed-task-picker|).
+
+require('tumbleweed.task.form')
+    .open({uuid})                 Open a task as a form.
+
+require('tumbleweed.task.print')
+    .report({report}, {filter})   Print a report (|tumbleweed-task-print|).
+
+require('tumbleweed.task.actions')
+    Each action takes a list of tasks as `task export` gives them:
+    .done  .delete  .toggle  .due  .project  .tag  .modify  .edit
+    .annotate  .priority(tasks, step)  .set_due(tasks, value)
+    .shift_due(tasks, days)  .undo()  .sync([{quiet}])
+    .context()                    Pick a context (|:Task-context|).
+    .set_context({name})          Switch context, or clear it with "none".
+    .add_line({line}, [{opts}])   Add a task from `task add` input.
+    .pick_due({tasks})            Pick a due date from the calendar.
+    .rename_project({old}, [{new}])
+                                  Rename a project (|:Task-rename|).
+
+require('tumbleweed.task.calendar')
+    .open({opts})                 Open the date picker. {opts} takes `title`,
+                                  `at` (the epoch to start on) and `cb`,
+                                  which gets { year, month, day }, or nil if
+                                  nothing was picked.
+
+require('tumbleweed.time')
+    .command({args}, {mods})      Run |:Timew| with an argument string.
+
+require('tumbleweed.time.pick')
+    .open()                       Open the picker (|tumbleweed-time-picker|).
+
+require('tumbleweed.time.status')
+    .section([{opts}])            Statusline text (|tumbleweed-time-status|).
+    .active()                     The open interval, or nil.
+
+==============================================================================
+18. FILES                                                   *tumbleweed-files*
+
+plugin/tumbleweed.lua           Commands, highlights and the periodic sync.
+lua/tumbleweed/init.lua         Configuration, for both halves.
+lua/tumbleweed/task/
+    init.lua                    :Task and completion.
+    cli.lua                     Runs Taskwarrior and reads its output.
+    view.lua                    Report buffers, their keys and the database
+                                and taskrc watcher.
+    capture.lua                 The capture float.
+    actions.lua                 Changes to tasks, shared by the report, the
+                                float and the picker.
+    form.lua                    The task form.
+    calendar.lua                The date picker.
+    input.lua                   Completion and dates, for both floats.
+    pick.lua  detail.lua        The picker and its preview.
+    print.lua  print.typ        Printing, and its Typst template.
+lua/tumbleweed/time/
+    init.lua                    :Timew and completion.
+    cli.lua                     Runs Timewarrior and watches its data.
+    view.lua  range.lua         Interval buffers, and the ranges they show.
+    actions.lua                 Changes to tracked time.
+    pick.lua  status.lua        The picker and the statusline section.
+tests/run.lua                   Tests.
+
+ vim:tw=78:ts=8:ft=help:norl:
