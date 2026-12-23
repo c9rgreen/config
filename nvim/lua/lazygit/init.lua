@@ -178,11 +178,14 @@ local function current_file()
       notify('not a file on disk', vim.log.levels.WARN)
       return
    end
+   -- By its real name: a symlink and what it points to can be in different
+   -- repositories, or only one of them in a repository at all.
+   path = vim.uv.fs_realpath(path) or path
    if not vim.fs.root(path, '.git') then
       notify('not in a git repository', vim.log.levels.WARN)
       return
    end
-   return vim.uv.fs_realpath(path) or path
+   return path
 end
 
 --- Commits that touched the current file, or only lines first to last of it.
@@ -206,29 +209,10 @@ function M.blame(line)
    end
 end
 
--- Move out of a window that should keep its buffer (a sidebar, a report, a
--- terminal) to one showing a file, or to a new split if there is none.
-local function leave_special_window()
-   local function usable(win)
-      return not vim.wo[win].winfixbuf
-         and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ''
-         and vim.api.nvim_win_get_config(win).focusable
-   end
-   if usable(0) then
-      return
-   end
-   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-      if usable(win) then
-         return vim.api.nvim_set_current_win(win)
-      end
-   end
-   vim.cmd.new()
-end
-
 local actions = {}
 
 function actions.edit(_, line, ...)
-   leave_special_window()
+   termfloat.leave_special_window()
    for _, file in ipairs({ ... }) do
       -- Editing the file already in the window would reload it, or fail if
       -- it has unsaved changes.

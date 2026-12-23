@@ -26,8 +26,13 @@ local DIR_KEYS = { ['<M-CR>'] = 'cd', ['<C-f>'] = 'files', ['<C-g>'] = 'grep' }
 -- Where each working directory's last Yazi left off: { dir, file }.
 local last = {}
 
--- The running Yazi: { id, handle, cwd, dir, hovered, action, sync }.
+-- The running Yazi: { id, handle, cwd, dir, hovered, action, request,
+-- confirming, sync }.
 local current
+
+-- How long Yazi gets to quit once it has been asked to, and how often to look
+-- whether it is still asking back, in milliseconds.
+local QUIT_GRACE, CONFIRM_POLL = 500, 200
 
 local function notify(msg, level)
    vim.notify('yazi: ' .. msg, level or vim.log.levels.ERROR)
@@ -57,26 +62,32 @@ local function read_paths(file)
    return vim.tbl_map(require('yazi.sync').to_path, vim.split(content, '\n', { trimempty = true }))
 end
 
--- Send an action to the running Yazi.
-local function emit(inst, args, on_fail)
+-- Send an action to the running Yazi. `on_sent` is called once it has been
+-- delivered.
+local function emit(inst, args, on_fail, on_sent)
    vim.system(vim.list_extend({ 'ya', 'emit-to', inst.id }, args), { text = true }, function(res)
-      if res.code ~= 0 then
-         vim.schedule(function()
-            if current ~= inst then
-               return -- it has quit in the meantime
-            end
-            inst.action = nil
-            if on_fail then
-               on_fail()
-            else
-               notify(vim.trim(res.stderr or 'could not reach Yazi'))
-            end
-         end)
-      end
+      vim.schedule(function()
+         if current ~= inst then
+            return -- it has quit in the meantime
+         elseif res.code == 0 then
+            return on_sent and on_sent()
+         end
+         inst.action, inst.request, inst.confirming = nil, nil, nil
+         if on_fail then
+            on_fail()
+         else
+            notify(vim.trim(res.stderr or 'could not reach Yazi'))
+         end
+      end)
    end)
 end
 
 local function open_files(action, paths)
+   -- :edit fails in a window that is tied to its buffer (a sidebar); the
+   -- other actions make a window of their own.
+   if action == 'edit' and #paths > 0 and vim.wo.winfixbuf then
+      require('termfloat').leave_special_window()
+   end
    for _, path in ipairs(paths) do
       -- Keep going when one file fails to open (swap prompt aborted,
       -- 'nohidden' with a modified buffer).
@@ -116,24 +127,53 @@ local function finish(inst, paths)
    open_files(action, vim.tbl_filter(function(path) return not is_dir(path) end, paths))
 end
 
--- Whether one of Yazi's boxes (rename, confirm, search) is on the screen.
--- They are the only thing Yazi itself draws with rounded corners. A preview
--- or a border plugin can as well, which only costs the shortcut in on_enter.
-local function has_box(buf)
-   for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
-      if line:find('╭', 1, true) then
-         return true
+-- How many of Yazi's boxes (rename, confirm, search) are on the screen. They
+-- are the only thing Yazi itself draws with rounded corners. A preview or a
+-- border plugin can as well, which only costs the shortcut in on_enter.
+local function count_boxes(buf)
+   local count = 0
+   if vim.api.nvim_buf_is_valid(buf) then
+      for _, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+         count = count + select(2, line:gsub('╭', ''))
       end
    end
-   return false
+   return count
+end
+
+-- Note what to do once Yazi has quit, then ask it to finish with `open` or
+-- `quit`. Neither is sure to end it: `open` does nothing in an empty
+-- directory, and Yazi can ask before it quits. An action left standing would
+-- be carried out by a later exit that has nothing to do with it, so drop it
+-- if Yazi is still there a moment later. The exception is a box that has
+-- come up since: that is Yazi asking, and the action stands until the box is
+-- gone again.
+local function request(inst, action, args)
+   local buf = inst.handle.buf
+   local boxes = count_boxes(buf)
+   local req = {}
+   inst.action, inst.request, inst.confirming = action, req, nil
+   local function check()
+      if current ~= inst or inst.request ~= req then
+         return -- it has quit, or something else was asked for
+      elseif count_boxes(buf) > boxes then
+         inst.confirming = true
+         vim.defer_fn(check, CONFIRM_POLL)
+      else
+         inst.action, inst.request, inst.confirming = nil, nil, nil
+      end
+   end
+   emit(inst, args, nil, function() vim.defer_fn(check, QUIT_GRACE) end)
 end
 
 -- Enter goes to Yazi as it is, since it also confirms Yazi's own prompts. On
 -- a directory, though, that would end up restarting Yazi (see finish) and
 -- lose its tabs and yanked files, so ask it to enter the directory instead.
 local function on_enter(inst)
-   inst.action = nil
-   if is_dir(inst.hovered) and not has_box(inst.handle.buf) then
+   -- Enter may be the answer to Yazi asking whether to quit.
+   if not inst.confirming then
+      inst.action, inst.request = nil, nil
+   end
+   if is_dir(inst.hovered) and count_boxes(inst.handle.buf) == 0 then
       emit(inst, { 'enter' })
    else
       vim.fn.chansend(inst.handle.job, '\r')
@@ -148,14 +188,12 @@ local function set_keys(inst)
    map('<CR>', function() on_enter(inst) end, 'Open file or enter directory')
    for lhs, action in pairs(OPEN_KEYS) do
       map(lhs, function()
-         inst.action = action
-         emit(inst, { 'open' })
+         request(inst, action, { 'open' })
       end, 'Open with :' .. action)
    end
    for lhs, action in pairs(DIR_KEYS) do
       map(lhs, function()
-         inst.action = action
-         emit(inst, { 'quit' })
+         request(inst, action, { 'quit' })
       end, 'Quit Yazi, then ' .. action .. ' in its directory')
    end
 end

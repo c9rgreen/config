@@ -191,4 +191,24 @@ function M.open(opts)
    return self
 end
 
+--- Move out of a window that should keep its buffer (a sidebar, a report, a
+--- terminal) to one showing a file, or to a new split if there is none. For
+--- opening what was picked in a float in the window underneath.
+function M.leave_special_window()
+   local function usable(win)
+      return not vim.wo[win].winfixbuf
+         and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ''
+         and vim.api.nvim_win_get_config(win).focusable
+   end
+   if usable(0) then
+      return
+   end
+   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if usable(win) then
+         return vim.api.nvim_set_current_win(win)
+      end
+   end
+   vim.cmd.new()
+end
+
 return M
