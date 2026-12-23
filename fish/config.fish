@@ -18,6 +18,10 @@ set -gx XDG_CONFIG_HOME "$HOME/.config"
 # Layer the generated Cyclotron theme over lazygit's own config; later files win.
 set -gx LG_CONFIG_FILE "$XDG_CONFIG_HOME/lazygit/config.yml,$XDG_CONFIG_HOME/lazygit/cyclotron.yml"
 
+# No OpenSpec telemetry. Its own setting is in openspec/config.json, which
+# isn't versioned.
+set -gx OPENSPEC_TELEMETRY 0
+
 #
 # Vim keybindings
 #

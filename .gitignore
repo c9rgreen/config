@@ -127,3 +127,6 @@ configstore
 
 # Neovim: help tags for nvim/doc, built at startup by plugin/cmdkeys.lua
 nvim/doc/tags
+
+# OpenSpec: global config, which holds a per-machine telemetry ID
+/openspec/config.json
