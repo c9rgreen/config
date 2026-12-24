@@ -1,3 +1,11 @@
+# Draw the branch logs with `git graph` (git/graph.sh), which has box-drawing
+# characters where `git log --graph` has ASCII. It reads the whole log before
+# drawing, hence the limit. Color is forced since lazygit may not use a terminal.
+git:
+  branchLogCmd: 'git -c color.ui=always graph --max-count=1000 {{branchName}} --'
+  allBranchesLogCmds:
+    - 'git -c color.ui=always graph --max-count=1000'
+
 # Open the selected changes in Neovim's CodeDiff with 8. `output: terminal`
 # suspends lazygit while Neovim runs; :qa returns to it. 8 is unbound by
 # default, where D (the first choice) is the reset menu in the files panel.
