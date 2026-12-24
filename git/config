@@ -2,8 +2,8 @@
     # This section is intentionally empty. Instead, I'm setting the
     # GIT_AUTHOR_EMAIL and GIT_COMMITTER_EMAIL environment variables
 [alias]
-    # Fancier git log
-    graph = !git log --graph --oneline --abbrev-commit --decorate  --all
+    # Fancier git log, drawn with box-drawing characters
+    graph = !\"${XDG_CONFIG_HOME:-$HOME/.config}/git/graph.sh\"
 
     # Print the commit SHA of the last common ancestor.
     # $REVIEW_BASE should usually be set to "main".
