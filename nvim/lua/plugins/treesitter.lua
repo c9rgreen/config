@@ -34,7 +34,12 @@ local function start(buf, lang)
    -- current window — the async install callback may fire after a switch.
    for _, win in ipairs(vim.fn.win_findbuf(buf)) do
       vim.wo[win][0].foldmethod = 'expr'
-      vim.wo[win][0].foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+      if lang == 'markdown' then
+         vim.wo[win][0].foldexpr = "v:lua.require'frontmatter'.foldexpr()"
+         require('frontmatter').close(win)
+      else
+         vim.wo[win][0].foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+      end
    end
 end
 
