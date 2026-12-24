@@ -28,4 +28,7 @@ require('obsidian').setup({
       { name = 'pkm', path = vault },
    },
    picker = { name = 'mini.pick' },
+   -- A solid line above the note's counts, like tektite's rules, in place of
+   -- the default row of hyphens.
+   footer = { separator = string.rep('─', 80) },
 })
